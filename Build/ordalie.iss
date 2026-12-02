@@ -44,20 +44,26 @@ Name: "{app}\lib"; Permissions: everyone-full
 Name: "{app}\etc"; Permissions: everyone-full
 Name: "{app}\doc"; Permissions: everyone-full
 Name: "{app}\bin"; Permissions: everyone-full
+Name: "{app}\libexec"; Permissions: everyone-full
 
+
+[InstallDelete]
+; previous installations : ordalie.exe in {app}, MAFFT in {app}\bin
+Type: files; Name: "{app}\ordalie.exe"
+Type: filesandordirs; Name: "{app}\bin\mafft-win32-x86_64"
 
 [Files]
-Source: "O:\ordali-dev\Build\win32-x86_64\ordalie.exe"; DestDir: "{app}"; Flags: ignoreversion; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\lib\*"; DestDir: "{app}\lib\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\etc\*"; DestDir: "{app}\etc\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\doc\*"; DestDir: "{app}\doc\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\bin\*"; DestDir: "{app}\bin\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
+Source: "O:\ordali-dev\Build\win32-x86_64\libexec\*"; DestDir: "{app}\libexec\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files; Permissions: users-full
 
 [Icons]
-Name: "{commonprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
-Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{commonprograms}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"
+Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\bin\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent unchecked
 

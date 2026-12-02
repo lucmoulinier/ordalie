@@ -12,9 +12,14 @@ echo "Error ! tclsh was not found. Please install Tcl/Tk 8.6, then run this scri
 #
 # Usage : ./install.tcl  or  sh install.tcl  or  tclsh install.tcl
 # (from bash, zsh or any other shell)
-# The files/directories lib, doc, etc, LICENSE and ordalie must be located
-# in the same directory as this script. The script can be started from any
+# The files/directories bin (with bin/ordalie), libexec, lib, doc, etc and
+# LICENSE must be located in the same directory as this script. The script can be started from any
 # working directory.
+#
+# Installed tree :
+#   ordalie/bin      ordalie, and the links to the spin-off programs
+#   ordalie/libexec  binaries called by ordalie (mafft-<platform>)
+#   ordalie/lib, etc, doc, LICENSE, uninstall.tcl
 
 package require Tcl 8.5-
 package require platform
@@ -172,7 +177,7 @@ if {[info exists env(SHELL)] && $env(SHELL) ne ""} {
 
 # Check that the distribution is complete
 set Lmissing {}
-foreach f {lib doc etc LICENSE ordalie} {
+foreach f {lib doc etc libexec LICENSE bin/ordalie} {
     if {! [file exists [file join $SrcDir $f]]} {
         lappend Lmissing $f
     }
@@ -287,17 +292,13 @@ if {! [file exists $OrdalieDir]} {
 }
 
 set Lsrc {}
-foreach f {lib doc etc LICENSE} {
+foreach f {lib doc etc libexec LICENSE} {
     lappend Lsrc [file join $SrcDir $f]
 }
 if {[catch {
     file mkdir [file join $OrdalieDir bin]
     file copy -force -- {*}$Lsrc $OrdalieDir
-    file copy -force -- [file join $SrcDir ordalie] $OrdalieExe
-    # bin/mafft-<platform> : Ordalie looks for MAFFT in <OrdalieDir>/bin
-    foreach f [glob -nocomplain -directory [file join $SrcDir bin] -- *] {
-        file copy -force -- $f [file join $OrdalieDir bin]
-    }
+    file copy -force -- [file join $SrcDir bin ordalie] $OrdalieExe
     # the uninstaller is kept in the installation, since this directory
     # can be deleted once ORDALIE is installed
     if {[file exists [file join $SrcDir uninstall.tcl]]} {
@@ -315,21 +316,31 @@ if {[catch {
 # named by the link (NomDuProgramme, src/ordali_spinoff.tcl)
 set Lprogs {msacut msainfo msaconvert viewpdb viewtree}
 
+# on all systems they are in <OrdalieDir>/bin, beside the executable
+# (relative links : the ordalie directory can be moved)
+set Lspin {}
+foreach prog $Lprogs {
+    if {[MakeLink [file join $OrdalieDir bin $prog] ordalie]} {
+        lappend Lspin $prog
+    }
+}
+
 if {! $macos} {
     # ---------------------------------------------------------------- linux box
     if {$BinLinkDir ne ""} {
-        set linkOk 1
-        # When the 'bin' directory is the one holding the executable itself
-        # (custom directory), 'ordalie' is already in place : no link needed.
+        set linkOk [expr {[llength $Lspin] == [llength $Lprogs]}]
+        # ~/bin or /usr/local/bin also get links, to have the programs in
+        # the PATH. When the 'bin' directory is the one of the installation
+        # (custom directory), everything is already in place.
         if {[file normalize $BinLinkDir] ne [file normalize [file join $OrdalieDir bin]]} {
             if {! [MakeLink [file join $BinLinkDir ordalie] $OrdalieExe]} {
                 set linkOk 0
                 puts "\nUnable to create a link to the executable !"
             }
-        }
-        foreach prog $Lprogs {
-            if {! [MakeLink [file join $BinLinkDir $prog] $OrdalieExe]} {
-                set linkOk 0
+            foreach prog $Lprogs {
+                if {! [MakeLink [file join $BinLinkDir $prog] $OrdalieExe]} {
+                    set linkOk 0
+                }
             }
         }
 
@@ -347,7 +358,7 @@ if {! $macos} {
         }
     } else {
         # no writable bin directory
-        puts "\n\nORDALIE is installed, but no writable 'bin' directory was found to create links."
+        puts "\n\nORDALIE is installed, but no writable 'bin' directory was found to create links in your PATH."
         puts "You can launch ORDALIE by typing :\n$OrdalieExe\n"
     }
 } else {
@@ -356,11 +367,8 @@ if {! $macos} {
     # 'ordalie' : the spinoffs are links in <OrdalieDir>/bin, and their
     # aliases point to these links
     set Lalias [list ordalie $OrdalieExe]
-    foreach prog $Lprogs {
-        set link [file join $OrdalieDir bin $prog]
-        if {[MakeLink $link $OrdalieExe]} {
-            lappend Lalias $prog $link
-        }
+    foreach prog $Lspin {
+        lappend Lalias $prog [file join $OrdalieDir bin $prog]
     }
     lappend Lprogs ordalie
     if {$FileShellRC ne ""} {

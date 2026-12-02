@@ -7,10 +7,11 @@ echo "Error ! tclsh was not found. Please install Tcl/Tk 8.6, then run this scri
 #
 # This script uninstalls ORDALIE software from Unix-like machines (Linux and
 # macOS). It undoes what install.tcl did :
-#  - Linux : removes the symbolic links ordalie, msacut, ... that point to
-#            the ORDALIE executable ;
+#  - Linux : removes the symbolic links ordalie, msacut, ... of ~/bin and
+#            /usr/local/bin that point to the ORDALIE executable ;
 #  - macOS : removes the ORDALIE aliases from the shell startup files ;
-#  - removes the ORDALIE installation directory.
+#  - removes the ORDALIE installation directory, with bin (ordalie and the
+#    links to the spin-off programs) and libexec (mafft).
 #
 # (c) Luc Moulinier 2025
 #
@@ -110,8 +111,12 @@ proc ShQuote {s} {
 }
 
 # Does $dir look like an ORDALIE installation made by install.tcl ?
+# The unpacked distribution (setup-ordalie-<platform>) also has bin/ordalie,
+# but it holds install.tcl, which is never copied in an installation.
 proc IsOrdalieDir {dir} {
-    return [expr {[file isdirectory $dir] && [file exists [file join $dir bin ordalie]]}]
+    return [expr {[file isdirectory $dir]
+                  && [file exists [file join $dir bin ordalie]]
+                  && ! [file exists [file join $dir install.tcl]]}]
 }
 
 # Remove the symbolic link $link if it points to $exe. Never touches a
@@ -266,8 +271,8 @@ puts ""
 
 if {! $macos} {
     # ---------------------------------------------------------------- linux box
-    # install.tcl created the links in <installation directory>/bin :
-    # ~/bin, /usr/local/bin, or <OrdalieDir>/bin (removed below)
+    # links created by install.tcl in ~/bin or /usr/local/bin. Those of
+    # <OrdalieDir>/bin are removed below, with the directory.
     puts "Removing symbolic links ..."
     set Lbin [list [file join [file dirname $OrdalieDir] bin] /usr/local/bin]
     if {[info exists env(HOME)]} {

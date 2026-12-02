@@ -24,7 +24,7 @@ proc TempFolder {} {
 
 
 proc InitLesDefauts {} {
-    global env OrdaliDir OrdTmpDir OrdEtcDir OrdHlpDir OrdLibDir OrdBinDir OuiOuNonToujoursParDefaut GenomeOuCollection
+    global env OrdaliDir OrdTmpDir OrdEtcDir OrdHlpDir OrdLibDir OrdBinDir OrdLibexecDir OuiOuNonToujoursParDefaut GenomeOuCollection
 
     if {[info exists env(ORDALIEONWEB)]} {
 	set ::EspionneNon 1
@@ -35,6 +35,8 @@ proc InitLesDefauts {} {
     set OrdHlpDir [file join $OrdaliDir help]
     set OrdEtcDir [file join $OrdaliDir etc]
     set OrdBinDir [file join $OrdaliDir bin]
+    # binaries called by ordalie (mafft)
+    set OrdLibexecDir [file join $OrdaliDir libexec]
 
     set OuiOuNonToujoursParDefaut 0
     set GenomeOuCollection "Collection"

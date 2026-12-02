@@ -62,7 +62,10 @@ proc BuildDistrib {{plat ""}} {
     file mkdir lib
     file mkdir etc
     file mkdir doc
+    # contains ordalie and spin-off executables
     file mkdir bin
+    # contains binaries called by ordalie, for example mafft
+    file mkdir libexec
     
     # 1 -- libraries --
     cd lib
@@ -102,9 +105,9 @@ proc BuildDistrib {{plat ""}} {
     file copy -force {*}[glob $srcDoc/*] [file join . $odoc]
     cd ..
 
-    # 4 -- bin
+    # 4 -- libexec
     # MAFFT, static build to avoid web services to DDBJ
-    cd bin
+    cd libexec
     file copy -force [file join .. .. Ressources bin $plat "mafft-$plat"] .
     cd ..
 
@@ -115,11 +118,12 @@ proc BuildDistrib {{plat ""}} {
 	file copy -force [file join .. Ressources README.txt] .
     }	
     
-    # 4 -- create executable --
+    # 5 -- create executable --
     # first harvest tcl code
     CreeOrdalieTclGlobal
     # create executable --
-    CreeOrdalieStarpack $plat
+    set target [CreeOrdalieStarpack $plat]
+    file rename $target [file join bin $target]
 
     # 6 -- other needed files ---
     # add license, before, after installation
@@ -637,7 +641,7 @@ proc CreeOrdalieStarpack {{plat ""}} {
     file delete -force {*}[glob *tcl*kit*]
     puts "cleaning done ..."
     
-    return
+    return $target
 }
 
 

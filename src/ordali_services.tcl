@@ -5047,29 +5047,38 @@ proc EnrichrWebService {Lids} {
 }
 
 
-# MAFFT shipped in bin/mafft-<platform> : "" when there is none for this machine
+# MAFFT shipped in libexec/mafft-<platform> (bin/mafft-<platform> in a source
+# tree) : "" when there is none for this machine
 proc MafftLivre {} {
-    global OrdBinDir
-
-    if {! [info exists OrdBinDir]} {
-	return ""
-    }
+    global OrdBinDir OrdLibexecDir
 
     package require platform
     set platform [::platform::generic]
+    # macOS : one name per distribution (X11, aqua), same machine
+    set Lplat [list $platform]
     switch $platform {
 	"linux-x86_64" {set prog mafft}
-	"macosx-arm" {set prog [file join bin mafft]}
+	"macosx-arm" {
+	    set prog [file join bin mafft]
+	    lappend Lplat macosx-armaqua
+	}
 	"win32-x86_64" {set prog mafft.bat}
 	default {return ""}
     }
 
-    set exe [file join $OrdBinDir mafft-$platform $prog]
-    if {! [file executable $exe] || ! [file isdirectory [MafftBinaires $exe]]} {
-	return ""
+    foreach v {OrdLibexecDir OrdBinDir} {
+	if {! [info exists $v]} {
+	    continue
+	}
+	foreach p $Lplat {
+	    set exe [file join [set $v] mafft-$p $prog]
+	    if {[file executable $exe] && [file isdirectory [MafftBinaires $exe]]} {
+		return $exe
+	    }
+	}
     }
 
-    return $exe
+    return ""
 }
 
 
