@@ -154,14 +154,29 @@ proc UrlFetch {url {Query ""} {Timeout 30}} {
 }
 
 
+proc RegisterHttps {} {
+    # https for the http package. No ::tls::init -tls1 : with OpenSSL 3
+    # it breaks every https connection ("failed to use socket").
+    # macOS : tls 2 checks the certificates, and its OpenSSL looks for them
+    # in the directory of Homebrew, which may not exist : use those of macOS
+    package require http
+    package require tls
+
+    set cmd [list ::tls::socket -autoservername 1]
+    set fca /etc/ssl/cert.pem
+    if {$::tcl_platform(os) eq "Darwin" && [file readable $fca]} {
+	lappend cmd -cafile $fca
+    }
+    ::http::register https 443 $cmd
+
+    return
+}
+
+
 proc UrlFetchHttp {url Query Timeout} {
     # used by UrlFetch when TclCurl is not available.
     # Returns {code text}, code 0 if no answer.
-    package require http
-    package require tls
-    # no ::tls::init -tls1 : with OpenSSL 3 it breaks every
-    # https connection ("failed to use socket")
-    ::http::register https 443 [list ::tls::socket -autoservername 1]
+    RegisterHttps
 
     for {set i 0} {$i < 5} {incr i} {
 	set Lopt [list -timeout [expr {$Timeout*1000}]]

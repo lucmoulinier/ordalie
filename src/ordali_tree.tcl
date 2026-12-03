@@ -1114,15 +1114,17 @@ proc ChangeCurseur {AId quoi} {
 	}
     }
     $PAD configure -cursor none
-    switch -- $tcl_platform(platform) {
-	unix {
-	    set file [file join $OrdEtcDir ${froot}.xbm]
-	    set cursor [list @$file black]
-	}
-	windows {
-	    set file [file join $OrdEtcDir ${froot}.cur]
+    if {$tcl_platform(platform) eq "windows" || [tk windowingsystem] eq "aqua"} {
+	# no xbm there ; no .cur file for the width cursors
+	set file [file join $OrdEtcDir ${froot}.cur]
+	if {[file exists $file]} {
 	    set cursor [list @$file]
+	} else {
+	    set cursor sb_h_double_arrow
 	}
+    } else {
+	set file [file join $OrdEtcDir ${froot}.xbm]
+	set cursor [list @$file black]
     }
     $PAD configure -cursor $cursor
 

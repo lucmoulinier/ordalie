@@ -202,7 +202,7 @@ proc RemoveAliases {file progs} {
 # ----------------------------------------------------------------------------
 
 set os [::platform::generic]
-set macos [expr {[string first "macosx" $os] > -1}]
+set macos [expr {[string match "macos*" $os]}]
 
 set shell ""
 set FileShellRC ""

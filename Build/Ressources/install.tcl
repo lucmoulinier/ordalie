@@ -164,7 +164,7 @@ set SrcDir [file dirname [file normalize [info script]]]
 
 # Determine the OS type
 set os [::platform::generic]
-set macos [expr {[string first "macosx" $os] > -1}]
+set macos [expr {[string match "macos*" $os]}]
 
 # Detect the shell and the file where the aliases / hints will be written
 set shell ""

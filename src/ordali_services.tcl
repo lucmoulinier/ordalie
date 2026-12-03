@@ -8,9 +8,7 @@
 proc GetPrositeFromUniprot {uniprot_id} {
     package require json
     package require http
-    package require tls
-    
-    ::http::register https 443 [list ::tls::socket]
+    RegisterHttps
 
     set url "https://www.ebi.ac.uk/interpro/api/entry/prosite/protein/uniprot/${uniprot_id}/"
     set headers [list Accept "application/json" User-Agent "Tcl-InterPro-Client/1.0"]
@@ -97,7 +95,7 @@ proc GetPrositeFromUniprot {uniprot_id} {
 
 
 proc GetPrositePattern {ps_accession} {
-    ::http::register https 443 [list ::tls::socket]
+    RegisterHttps
 
     set url "https://prosite.expasy.org/${ps_accession}.txt"
     set headers [list User-Agent "Tcl-PROSITE-Client/1.0"]
@@ -136,7 +134,7 @@ proc GetUniprotFastaSequencesPOST {liste_ids} {
     package require json ;# Issu de tcllib pour lire le Job ID
     
     # configuration of the SSL/TLS layer for https
-    ::http::register https 443 [list ::tls::socket -autoservername 1]
+    RegisterHttps
     
     set url_run "https://rest.uniprot.org/idmapping/run"
     
@@ -222,7 +220,7 @@ proc GetUniprotFastaSequences {Lacc} {
 
 
     # Configuration of the SSL/TLS layer for https
-    ::http::register https 443 [list ::tls::socket -autoservername 1]
+    RegisterHttps
 
     set Lacc [lmap a $Lacc {set x "(accession:$a)"}]
     set nAcc [llength $Lacc]
@@ -503,10 +501,7 @@ proc GetPDBWeb {pdb_id {format "cif"}} {
 # from claude:
 proc get_alphafold_pdb {uniprot_id} {
     package require http
-    package require tls
-    
-# Enregistrer https://
-    http::register https 443 [list ::tls::socket]
+    RegisterHttps
 
     # Step 1 : retreive correct URL from API
     set api_url "https://alphafold.ebi.ac.uk/api/prediction/${uniprot_id}"
@@ -519,7 +514,7 @@ proc get_alphafold_pdb {uniprot_id} {
     if {$status ne "ok" || $ncode != 200} {
         set err "Error API ($ncode) for $uniprot_id"
         http::cleanup $token
-        puts$err
+        puts $err
 	return ""
     }
 
@@ -2237,8 +2232,7 @@ proc IDMappingWebGet {url {query ""}} {
     # if the server could not be reached. next : address of the next page of
     # results (header Link), empty if none
     package require http
-    package require tls
-    ::http::register https 443 [list ::tls::socket -autoservername 1]
+    RegisterHttps
 
     set opts [list -timeout 60000]
     if {$query ne ""} {
@@ -4103,9 +4097,8 @@ proc SendPDBQuery {query} {
 	puts "err= $errVar"
     }
     
+    RegisterHttps
     ::http::config -urlencoding utf-8
-    package require tls
-    http::register https 443 tls::socket
     
     set tok [::http::geturl $url -query "$query" -type "application/json"]
     set Lpdb [::http::data $tok]
@@ -5074,13 +5067,15 @@ proc MafftLivre {} {
 
     package require platform
     set platform [::platform::generic]
-    # macOS : one name per distribution (X11, aqua), same machine
+    # macOS : one name per distribution (X11, aqua), same machine.
+    # platform::generic gives macosx-arm, or macos-arm since platform 1.1
     set Lplat [list $platform]
     switch $platform {
 	"linux-x86_64" {set prog mafft}
+	"macos-arm" -
 	"macosx-arm" {
 	    set prog [file join bin mafft]
-	    lappend Lplat macosx-armaqua
+	    lappend Lplat macosx-armaqua macosx-arm
 	}
 	"win32-x86_64" {set prog mafft.bat}
 	default {return ""}

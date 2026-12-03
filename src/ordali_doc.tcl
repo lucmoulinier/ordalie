@@ -536,6 +536,11 @@ proc LanceDoc {{meth "internet"}} {
     if {$meth eq "internet"} {
 	OpenInBrowser "http://bigest-icube.fr/ordalie/doc/ordalie_documentation/index.html"
     } else {
+	if {[catch {package require Tkhtml 3.0}]} {
+	    # no Tkhtml (macOS aqua) : browser of the system
+	    OpenInBrowser [file join $::OrdaliDir doc ordalie_documentation index.html]
+	    return
+	}
 	if {[info procs sourcefile] eq ""} {
 	    source [file join $::OrdLibDir hv hv3_main.tcl]
 	}

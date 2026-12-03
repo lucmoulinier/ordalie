@@ -213,20 +213,17 @@ proc LoadTkAndPackages {} {
     package require Tk
     #catch {console show}
     EspionneLoad "Tk       : $::tk_patchLevel"
-    if {[string range [::platform::generic] 0 5] ne "macosx"} {
-	if {[catch {package require tcl3d} Msg]} {
-	    if {[string first "instead" $Msg] > -1} {
-		set vertcl3d [lindex [split [string trim $Msg]] end-2]
-	    } else {
-		EspionneLoad "Msg : $Msg"
-		set vertcl3d "None"
-	    }
+    if {[catch {package require tcl3d} Msg]} {
+	if {[string first "instead" $Msg] > -1} {
+	    set vertcl3d [lindex [split [string trim $Msg]] end-2]
 	} else {
-	    set vertcl3d $Msg
-	    package require tcl3d
+	    EspionneLoad "Msg : $Msg"
+	    set vertcl3d "None"
 	}
-	EspionneLoad "tcl3d    : $vertcl3d"
+    } else {
+	set vertcl3d $Msg
     }
+    EspionneLoad "tcl3d    : $vertcl3d"
     
     if {$Defauts(Devlpt)} {
 	EspionneLoad "biotext-dev: [package require biotext-dev]"
@@ -888,7 +885,7 @@ proc CompilePackages {{pkg ""}} {
     set instdir [file join $pkgconf $platlong]
     puts "installing in : $instdir"
     
-    set Lpkg [list tkhtml3.0 1 LRIPhoto1.0 1 biotext1.0 1 tclordalie0.1 0 tclcluspack0.1 0 tclfastme0.1 0 tclsurface0.1 0 tcltls-1.7.16 0]
+    set Lpkg [list tkhtml3.0 1 LRIPhoto1.0 1 biotext1.0 1 tclordalie0.1 0 tclcluspack0.1 0 tclfastme0.1 0 tclsurface0.1 0 tcltls2.0.1 0]
     # tests
     #set Lpkg [list tclcluspack0.1 0]
     if {$pkg ne ""} {

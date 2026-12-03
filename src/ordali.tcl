@@ -45,6 +45,15 @@ package require platform
 if {! $InStarPack} {
     if {[string first "linu" [::platform::generic]] == -1} {
 	set OrdLibDir [file join $OrdaliDir Build [::platform::generic] lib]
+	if {$::tcl_platform(os) eq "Darwin" && ! [file isdirectory $OrdLibDir]} {
+	    # distributions are named macosx-*, platform 1.1 says macos-*
+	    foreach p {macosx-armaqua macosx-arm} {
+		if {[file isdirectory [file join $OrdaliDir Build $p lib]]} {
+		    set OrdLibDir [file join $OrdaliDir Build $p lib]
+		    break
+		}
+	    }
+	}
     } else {
 	# pour biolo
 	set OrdLibDir [file join $OrdaliDir lib]
