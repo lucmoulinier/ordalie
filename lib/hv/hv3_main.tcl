@@ -1117,6 +1117,11 @@ proc hv3_main {args} {
     after idle [list main2 $docs]
 }
 proc main2 {docs} {
+    # main2 runs at idle time : the browser window may have been closed
+    # in between (otherwise "invalid command name" or "can't read myHeader")
+    if {! [info exists ::hv3::G(notebook)] || ! [winfo exists $::hv3::G(notebook)]} {
+	return
+    }
     foreach doc $docs {
 	set tab [$::hv3::G(notebook) add $doc]
     }

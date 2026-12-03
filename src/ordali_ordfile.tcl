@@ -32,14 +32,19 @@ namespace eval ordfile {
     # ============================================================
     # Read TAR header
     #
+    # dataVar : name of the variable holding the whole (unzipped)
+    # archive, posVar : current position in it.
+    #
     # Returns:
     #   {} => end of archive
     #
     # or dict:
     #   name size typeflag
     # ============================================================
-    proc tar_read_header {chan} {
-	set hdr [read $chan 512]
+    proc tar_read_header {dataVar posVar} {
+	upvar 1 $dataVar data $posVar pos
+	set hdr [string range $data $pos [expr {$pos+511}]]
+	incr pos 512
 	
 	if {[string length $hdr] != 512} {
 	    return {}
@@ -73,8 +78,9 @@ namespace eval ordfile {
     #
     # or {} at EOF
     # ============================================================
-    proc tar_read_file {chan} {
-	set info [tar_read_header $chan]
+    proc tar_read_file {dataVar posVar} {
+	upvar 1 $dataVar data $posVar pos
+	set info [tar_read_header data pos]
 	
 	if {$info eq ""} {
 	    return {}
@@ -83,17 +89,28 @@ namespace eval ordfile {
 	set size [dict get $info size]
 	
 	# Read blob
-	set blob [read $chan $size]
+	set blob [string range $data $pos [expr {$pos+$size-1}]]
 	
-	# Skip padding
-	set pad [expr {(512 - ($size % 512)) % 512}]
-	if {$pad > 0} {
-	    read $chan $pad
-	}
+	# Skip blob and padding
+	incr pos [expr {$size + (512 - ($size % 512)) % 512}]
 	
 	return [dict create \
 		    name [dict get $info name] \
 		    blob $blob]
+    }
+    
+    # ============================================================
+    # Whole unzipped content of a .tar.gz file.
+    # Not 'zlib push gunzip' : the channel then reads the file
+    # byte by byte (11 s for a 6.5 Mb file, hours on a network
+    # drive). Its -limit option fails with Tcl 8.6.8.
+    # ============================================================
+    proc gunzip_file {file} {
+	set f [open $file rb]
+	set gz [read $f]
+	close $f
+	
+	return [zlib gunzip $gz]
     }
     
     # ============================================================
@@ -107,24 +124,17 @@ namespace eval ordfile {
     proc read_memory_sqlite_tar_gz {archive} {
 	set results {}
 	
-	set f [open $archive rb]
-	fconfigure $f \
-	    -translation binary \
-	    -encoding binary
-	
-	# gunzip STREAMING
-	zlib push gunzip $f
+	set tar [gunzip_file $archive]
+	set pos 0
 	
 	while {1} {
-	    set entry [tar_read_file $f]
+	    set entry [tar_read_file tar pos]
 	    if {$entry eq ""} {
 		break
 	    }
 	    
 	    lappend results [list [dict get $entry name] [dict get $entry blob]]
 	}
-	
-	close $f
 	
 	return $results
     }
@@ -133,16 +143,11 @@ namespace eval ordfile {
     proc DecortiqueUnORD {file} {
 	set results {}
 	
-	set f [open $file rb]
-	fconfigure $f \
-	    -translation binary \
-	    -encoding binary
-	
-	# gunzip STREAMING
-	zlib push gunzip $f
+	set tar [gunzip_file $file]
+	set pos 0
 	
 	while {1} {
-	    set entry [tar_read_file $f]
+	    set entry [tar_read_file tar pos]
 	    if {$entry eq ""} {
 		break
 	    }
@@ -174,7 +179,7 @@ namespace eval ordfile {
 	    }
 	}
 	
-	close $f
+	unset tar
 
 	UpdateFromOrdaliDB
 	

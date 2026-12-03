@@ -19,18 +19,21 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={pf}\{#MyAppName}
+DefaultDirName={autopf}\{#MyAppName}
 DisableProgramGroupPage=yes
 UsePreviousGroup=no
 UsePreviousAppDir=no   
 LicenseFile=O:\ordali-dev\Build\Ressources\LICENSE
 InfoBeforeFile=O:\ordali-dev\Build\Ressources\before.txt
 InfoAfterFile=O:\ordali-dev\Build\Ressources\after.txt
-OutputDir=Installers
+OutputDir=O:\ordali-dev\Build\Installers
 OutputBaseFilename=setup-ordalie
 SetupIconFile=O:\ordali-dev\Build\Ressources\ordalie.ico
 Compression=lzma
 SolidCompression=yes
+ChangesEnvironment=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -46,24 +49,88 @@ Name: "{app}\doc"; Permissions: everyone-full
 Name: "{app}\bin"; Permissions: everyone-full
 Name: "{app}\libexec"; Permissions: everyone-full
 
-
-[InstallDelete]
-; previous installations : ordalie.exe in {app}, MAFFT in {app}\bin
-Type: files; Name: "{app}\ordalie.exe"
-Type: filesandordirs; Name: "{app}\bin\mafft-win32-x86_64"
-
 [Files]
+Source: "O:\ordali-dev\Build\win32-x86_64\LICENSE"; DestDir: "{app}"; Flags: ignoreversion; Permissions: users-full
+Source: "O:\ordali-dev\Build\win32-x86_64\bin\ordalie.exe"; DestDir: "{app}\bin"; Flags: ignoreversion; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\lib\*"; DestDir: "{app}\lib\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\etc\*"; DestDir: "{app}\etc\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\doc\*"; DestDir: "{app}\doc\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
-Source: "O:\ordali-dev\Build\win32-x86_64\bin\*"; DestDir: "{app}\bin\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 Source: "O:\ordali-dev\Build\win32-x86_64\libexec\*"; DestDir: "{app}\libexec\"; Flags: ignoreversion recursesubdirs createallsubdirs; Permissions: users-full
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files; Permissions: users-full
+
+[InstallDelete]
+; Anciennes dispositions (executables a la racine de {app}) et liens a recreer.
+Type: files; Name: "{app}\ordalie.exe"
+Type: files; Name: "{app}\msaconvert.exe"
+Type: files; Name: "{app}\msacut.exe"
+Type: files; Name: "{app}\msainfo.exe"
+Type: files; Name: "{app}\viewpdb.exe"
+Type: files; Name: "{app}\viewtree.exe"
+Type: files; Name: "{app}\bin\msaconvert.exe"
+Type: files; Name: "{app}\bin\msacut.exe"
+Type: files; Name: "{app}\bin\msainfo.exe"
+Type: files; Name: "{app}\bin\viewpdb.exe"
+Type: files; Name: "{app}\bin\viewtree.exe"
+
+[UninstallDelete]
+Type: files; Name: "{app}\bin\msaconvert.exe"
+Type: files; Name: "{app}\bin\msacut.exe"
+Type: files; Name: "{app}\bin\msainfo.exe"
+Type: files; Name: "{app}\bin\viewpdb.exe"
+Type: files; Name: "{app}\bin\viewtree.exe"
+
+[Registry]
+; Ajoute le dossier bin d'installation au PATH systeme (sans doublon).
+Root: HKLM; Subkey: "SYSTEM\CurrentControlSet\Control\Session Manager\Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}\bin"; Check: NeedsAddPath(ExpandConstant('{app}\bin'))
 
 [Icons]
 Name: "{commonprograms}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"
 Name: "{commondesktop}\{#MyAppName}"; Filename: "{app}\bin\{#MyAppExeName}"; Tasks: desktopicon
 
 [Run]
+; Liens durs vers bin\ordalie.exe : le programme lit argv0 pour savoir quel outil lancer.
+Filename: "{cmd}"; Parameters: "/C mklink /H ""{app}\bin\msaconvert.exe"" ""{app}\bin\ordalie.exe"""; Flags: runhidden
+Filename: "{cmd}"; Parameters: "/C mklink /H ""{app}\bin\msacut.exe"" ""{app}\bin\ordalie.exe"""; Flags: runhidden
+Filename: "{cmd}"; Parameters: "/C mklink /H ""{app}\bin\msainfo.exe"" ""{app}\bin\ordalie.exe"""; Flags: runhidden
+Filename: "{cmd}"; Parameters: "/C mklink /H ""{app}\bin\viewpdb.exe"" ""{app}\bin\ordalie.exe"""; Flags: runhidden
+Filename: "{cmd}"; Parameters: "/C mklink /H ""{app}\bin\viewtree.exe"" ""{app}\bin\ordalie.exe"""; Flags: runhidden
 Filename: "{app}\bin\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent unchecked
 
+[Code]
+const
+  EnvKey = 'SYSTEM\CurrentControlSet\Control\Session Manager\Environment';
+
+function NeedsAddPath(Param: string): Boolean;
+var
+  OrigPath: string;
+begin
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, EnvKey, 'Path', OrigPath) then
+  begin
+    Result := True;
+    exit;
+  end;
+  Result := Pos(';' + Uppercase(Param) + ';', ';' + Uppercase(OrigPath) + ';') = 0;
+end;
+
+procedure RemovePath(Param: string);
+var
+  Paths: string;
+  P: Integer;
+begin
+  if not RegQueryStringValue(HKEY_LOCAL_MACHINE, EnvKey, 'Path', Paths) then
+    exit;
+  P := Pos(';' + Uppercase(Param) + ';', ';' + Uppercase(Paths) + ';');
+  if P = 0 then
+    exit;
+  if P = 1 then
+    Delete(Paths, 1, Length(Param) + 1)
+  else
+    Delete(Paths, P - 1, Length(Param) + 1);
+  RegWriteExpandStringValue(HKEY_LOCAL_MACHINE, EnvKey, 'Path', Paths);
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RemovePath(ExpandConstant('{app}\bin'));
+end;
