@@ -2233,8 +2233,9 @@ proc IDMappingWebNom {bank} {
 
 
 proc IDMappingWebGet {url {query ""}} {
-    # GET (or POST if query is given) : returns {http_code data}, code 0
-    # if the server could not be reached
+    # GET (or POST if query is given) : returns {http_code data next}, code 0
+    # if the server could not be reached. next : address of the next page of
+    # results (header Link), empty if none
     package require http
     package require tls
     ::http::register https 443 [list ::tls::socket -autoservername 1]
@@ -2249,7 +2250,13 @@ proc IDMappingWebGet {url {query ""}} {
     if {[::http::status $tok] ne "ok"} {
 	set r [list 0 [::http::status $tok]]
     } else {
-	set r [list [::http::ncode $tok] [::http::data $tok]]
+	set next ""
+	foreach {h v} [::http::meta $tok] {
+	    if {[string equal -nocase $h "link"]} {
+		regexp {<([^>]+)>\s*;\s*rel="next"} $v -> next
+	    }
+	}
+	set r [list [::http::ncode $tok] [::http::data $tok] $next]
     }
     ::http::cleanup $tok
     return $r
@@ -2296,20 +2303,33 @@ proc IDMappingWebJob {from to Lids {taxid ""}} {
     }
 
     if {$to eq "UniProtKB"} {
-	set url "$base/uniprotkb/results/stream/$job?format=tsv&fields=accession,id"
+	set url "$base/uniprotkb/results/$job?format=tsv&fields=accession,id&size=500"
     } else {
-	set url "$base/stream/$job?format=tsv"
+	set url "$base/results/$job?format=tsv&size=500"
     }
-    lassign [IDMappingWebGet $url] code data
-    if {$code != 200} {
-	puts "IDMapping web : results of job $job not read ($code)"
-	return "Error"
-    }
+    # read by pages of 500 lines (the maximum) : the "stream" address of
+    # UniProt often stays blocked without sending anything (2026-12-03)
     set Lrows {}
-    foreach l [lrange [split [string trim $data] \n] 1 end] {
-	if {[string trim $l] ne ""} {
-	    lappend Lrows [split [string trimright $l \r] \t]
+    while {$url ne ""} {
+	# a page not read is asked again, 3 times at most
+	for {set essai 1} {$essai <= 3} {incr essai} {
+	    lassign [IDMappingWebGet $url] code data next
+	    if {$code == 200} {
+		break
+	    }
+	    after 500
 	}
+	if {$code != 200} {
+	    puts "IDMapping web : results of job $job not read ($code)"
+	    return "Error"
+	}
+	foreach l [lrange [split [string trim $data] \n] 1 end] {
+	    if {[string trim $l] ne ""} {
+		lappend Lrows [split [string trimright $l \r] \t]
+	    }
+	}
+	set url $next
+	update idletasks
     }
     return $Lrows
 }
