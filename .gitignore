@@ -105,6 +105,7 @@ Thumbs.db
 !/lib/browser1.0/
 !/lib/html3viewer/
 !/lib/hv/
+/lib/hv/ttt.log
 !/lib/formdata1.0/
 !/lib/cmdline/
 !/lib/can2svg.tcl

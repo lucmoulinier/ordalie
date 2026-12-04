@@ -30,6 +30,24 @@ proc CreateInstaller {} {
 }
 
 
+# Deletes, under dir, the files that must not be shipped :
+# editor backups (*~, #*#), dated copies (*.bak_*) and ttt.log
+proc NettoieCopieLib {dir} {
+    set Lf [concat [glob -nocomplain -directory $dir -types f *] \
+		[glob -nocomplain -directory $dir -types {f hidden} *]]
+    foreach f $Lf {
+	set n [file tail $f]
+	if {[string match *~ $n] || [string match *.bak_* $n] \
+		|| [string match #*# $n] || $n eq "ttt.log"} {
+	    file delete -force $f
+	}
+    }
+    foreach d [glob -nocomplain -directory $dir -types d *] {
+	NettoieCopieLib $d
+    }
+    return
+}
+
 proc BuildDistrib {{plat ""}} {
     # Available platforms are:
     # - linux-x86_64
@@ -83,6 +101,8 @@ proc BuildDistrib {{plat ""}} {
     }
     # Now copy pure tcl libraries
     file copy -force {*}[glob [file join .. .. Ressources lib *]] .
+    # editor backups and stray files of the libraries are not shipped
+    NettoieCopieLib .
 
     # all done
     cd ..

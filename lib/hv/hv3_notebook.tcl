@@ -340,7 +340,7 @@ snit::widget ::hv3::notebook {
 
     bind $widget <Destroy> [list $self HandleDestroy $widget %W]
 
-    if {$update} update
+    if {$update} {update idletasks}
     $myHeader add_tab $widget
     $myHeader title $widget $zTitle
     if {[llength $myWidgets] == 1} {
@@ -352,9 +352,10 @@ snit::widget ::hv3::notebook {
   method Place {w} {
     lower $w
     grid $w -row 1 -column 0 -sticky nsew
-    update
-    update
-    update
+    # update idletasks only : a full update re-enters the event loop and,
+    # under Aqua with Tkhtml, never returns while the viewer is open
+    update idletasks
+    if {! [winfo exists $win] || ! [winfo exists $w]} return
     foreach slave [grid slaves $win -row 1 -column 0] {
       if {$w eq $slave} continue
       grid forget $slave

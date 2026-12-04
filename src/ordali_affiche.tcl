@@ -1425,7 +1425,12 @@ proc AuLogWindow {{args "JSuisBidon"}} {
 	}
 	"LOutput" {
 	    set what [lindex $args 1]
-	    OutputTLog $what "$TexteDuLog"
+	    if {$what eq ""} {
+		set what HTML
+	    }
+	    set fout [lindex $args 2]
+	    set add  [lindex $args 3]
+	    OutputTLog $what "$TexteDuLog" $fout $add
 	    return
 	}
 	default {

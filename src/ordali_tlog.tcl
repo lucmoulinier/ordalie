@@ -1074,15 +1074,17 @@ proc LogInfosSeqsGlobales {} {
 
 
 proc LogInBrowser {} {
-    AuLog LOutlog HTML
+    # the name is computed once and given to AuLog LOutput, so that
+    # the file written is the one opened in the browser
     if {[TypeAli] ne "pasdali"} {
 	set ftype "Fichier[TypeAli]"
 	set filout "[file rootname [set ::Defauts($ftype)]].html"
     } else {
-	set filout "Output.$what"
+	set filout "Output.html"
     }
+    AuLog LOutput HTML $filout
 
-    set file "file://[file join [pwd] $filout]"
+    set file "file://[file normalize $filout]"
     #puts "open $file"
     OpenInBrowser $file
 
