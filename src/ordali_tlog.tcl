@@ -572,7 +572,7 @@ proc Blob2HTML {aT} {
 	    {^title\_} {
 		Html_Append "<h3>$tbl($elt,Title)</h3>"
 	    }
-	    {^Subtitle\_} {
+	    {^subtitle\_} {
 		Html_Append "<h4>$tbl($elt,Subtitle)</h4>"
 	    }
 	}
@@ -681,7 +681,7 @@ proc Table2HTML {aT} {
 		set title $tbl($elt,Title)
 		Html_Append "<h3>$tbl($elt,Title)</h3>"
 	    }
-	    {^Subtitle\_} {
+	    {^subtitle\_} {
 		set subtitle $tbl($elt,Subtitle)
 		Html_Append "<h4>$tbl($elt,Subtitle)</h4>"
 	    }
@@ -881,7 +881,7 @@ proc Blob2Text {aT} {
 	    {^title\_} {
 		lappend TextOut "$tbl($elt,Title)"
 	    }
-	    {^Subtitle\_} {
+	    {^subtitle\_} {
 		lappend TextOut "$tbl($elt,Subtitle)"
 	    }
 	    {^text} {
@@ -969,7 +969,7 @@ proc Table2Text {aT} {
 		lappend TextOut $tbl($elt,Title)
 		lappend TextOut [string repeat - [string length $tbl($elt,Title)]]
 	    }
-	    {^Subtitle\_} {
+	    {^subtitle\_} {
 		lappend TextOut $tbl($elt,Subtitle)
 	    }
 	    {^text} {
