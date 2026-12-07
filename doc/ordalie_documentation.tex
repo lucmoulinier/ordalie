@@ -24,7 +24,7 @@
 %%\usepackage[backend=biber]{biblatex}
 %%\addbibresource{softbib}
 \usepackage{url}
-
+\usepackage[square,authoryear]{natbib}
 
 \renewcommand{\headrulewidth}{0pt}
 \renewcommand{\footrulewidth}{0pt}
@@ -103,7 +103,7 @@ FRANCE\\
 \section{Installing Ordalie}
 
 \subsection{System Requirements}
-Ordalie is a cross-platform application available for Windows, MacOS, and Linux (32/64-bit architectures). 
+Ordalie is a cross-platform application available for Windows, MacOS, and Linux, 64-bit architectures. 
 
 \subsubsection{Graphics}
 To render 3D structures, Ordalie leverages the \textbf{OpenGL} library. While this is standard on most modern graphics cards, specific attention is needed for certain systems:
@@ -119,7 +119,7 @@ While Ordalie functions offline, an active internet connection is highly recomme
 \end{itemize}
 
 \subsection{Installation Procedure}
-The latest version of Ordalie can be downloaded from: \url{http://www.lbgi.fr/ordalie}. Select the installer corresponding to your platform (Windows, MacOS, or Linux 64-bit).
+The latest version of Ordalie can be downloaded from: \url{https://bigest-icube.fr/ordalie}. Select the installer corresponding to your platform (Windows, MacOS, or Linux).
 
 \subsubsection{Windows Installation}
 Launch the \texttt{.exe} installer and follow the on-screen instructions. Upon completion, Ordalie will launch automatically, and a shortcut will be created on your desktop.
@@ -141,67 +141,91 @@ For Unix-based systems, Ordalie is provided as a compressed archive. Follow thes
 \texttt{\% cd ..} \\
 \texttt{\% rm -rf setup-ordalie-linux-x86\_64}
 
+\subsection{Uninstallling Ordalie}
+\subsubsection{Windows}
+Use the Windows standard procedure to uninstall Ordlie. The shortest way is to press the Windows key + R, type ``appwiz.cpl'', choose Ordalie in the application list and click on ``uninstall''.
+
+\subsubsection{Linux and MacOS}
+If you have installed Ordalie in your HOME directory:\\
+\texttt{\% cd ~} \\
+\texttt{\% ./ordalie/uninstall.tcl} 
 
 \newpage
 \section{Introduction}
 
-\subsection{Context}
-Proteins, one of the fundamental building blocks of life, can be classified into various hierarchical categories based on their structural and functional similarities. This classification helps scientists understand protein evolution, function, and relationships. Since the 1970s, the massive increase of protein 3D structures and sequences has led to more subtle definitions, such as super-family or sub-family organizations.
+\subsection{Why Ordalie?}
+Multiple Sequence Alignments (MSAs) are among the most widely used objects in comparative bioinformatics. By putting homologous residues in the same column, an MSA records the evolutionary constraints acting on a protein family. Conservation patterns read from it point to catalytic residues, regulatory motifs or interaction interfaces, and MSAs underlie phylogenetic inference as well as structure prediction.
 
-\begin{itemize}
-\item \textbf{Super-family:} The broadest level of classification. Members share distant evolutionary ancestry and often a common structural fold, performing a wide range of biological roles.
-\item \textbf{Family:} Proteins within a super-family that are more closely related in terms of sequence, structure, and function, typically sharing a common evolutionary origin.
-\item \textbf{Sub-family:} The most specific level. Members are highly related, often performing near-identical functions and having evolved recently from a common ancestor. 
-\end{itemize}
+An MSA is also a natural place to gather heterogeneous knowledge about a family: 3D structures, post-translational modifications, pathogenic variants, ligand-binding sites, exon boundaries\ldots{} Once mapped onto the alignment columns, these annotations can be read in the light of evolution, which is how, for instance, the effect of a disease-associated mutation is interpreted.
 
-This introduces a granularity in the protein family concept, providing several scales for analysis that allow for the identification of the zones or residues responsible for this functional divergence.
+In practice, however, the same alignment is explored to answer \emph{several} biological questions. Each question calls for its own subset of sequences, its own grouping of the taxa, its own annotation layers or its own parameters: in other words, each corresponds to a distinct \emph{hypothesis}. With most tools, these alternative views end up scattered in many files and sessions, and are hard to compare or reproduce.
 
-\subsection{Ordalie}
-Ordalie (ORDered ALignment Information Explorer) is an interactive tool designed for the exploration of the informational content of a Multiple Sequence Alignment (MSA) in a hierarchical manner, and within different contexts, such as phylogeny or 3D structure.
+\subsection{The Ordalie approach}
+Ordalie (\textbf{ORD}ered \textbf{AL}ignment \textbf{I}nformation \textbf{E}xplorer) is a workbench built around a simple idea: an MSA is not a final result but an \emph{analytical substrate}. Enriched with sequences, structures and annotations, it becomes a knowledge scaffold for the protein family. From this scaffold, the user derives as many \textbf{analytical instances} as needed, each one being a hypothesis-driven view of the alignment. Comparing the instances side by side lets alternative interpretations of the sequence--structure--function relationships emerge.
 
 \begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth, keepaspectratio=true]{ordalie_philosophy.png}
-\caption{Diagram of the Ordalie philosophy}
+\caption{Exploring an alignment through multiple analytical instances. The core alignment is organized along two axes, taxa and alignment positions. A third axis stacks the instances derived from it, each addressing a distinct biological question. Instance-specific features can be mapped onto 3D structures, and all analytical objects are stored in an embedded SQLite database. Here the different instances are represented as overviews.  }
 \label{ordaliephilo}
 \end{figure}
 
-The Ordalie philosophy (see fig. \ref{ordaliephilo}) resides in its capacity to perform a concomitant multi-scale analysis across three axes: the amino acid sequence axis, the taxa axis, and the contexts axis.
+The Ordalie philosophy can thus be pictured as three axes (fig.~\ref{ordaliephilo}).
 
-The information distributed along the sequence (horizontal axis) is analyzed across several scales:
+\paragraph{The taxa axis.} Sequences can be analyzed at three levels:
 \begin{itemize}
-    \item \textbf{Large-scale features:} e.g. Overall domain architecture and broad evolutionary conserved regions.
-    \item \textbf{Intermediate-scale features:} e.g. Secondary structure elements, functional motifs (SLiMs), and molecular recognition patches.
-    \item \textbf{Local features:} e.g. Post-translational modification (PTM) sites, catalytic residues, and site-specific conservation scores.
+  \item \textbf{Taxon level:} a single sequence, to pinpoint mutations or variations specific to one organism;
+  \item \textbf{Cluster level:} a group of sequences (e.g.\ a sub-family or a lineage), to find residues conserved within the group, or residues that distinguish groups from one another (specificity-determining positions);
+  \item \textbf{Global level:} the whole alignment, to define the family-wide hallmarks.
+\end{itemize}
+Groups can be defined by hand, or computed with the Clustering tool from identity, physicochemical properties, composition or taxonomy, which is useful when the phylogenetic signal alone is weak.
+
+\paragraph{The alignment positions axis.} Information along the sequences is examined at several scales: full-length sequences, domains, secondary structures and motifs, down to individual residues.
+
+\paragraph{The instances axis.} Every question asked to the alignment can give rise to a new instance, which keeps the sequences, their alignment, their grouping, the features and the results that go with this question (see next section). Instances are the original feature of Ordalie: they turn a one-shot exploration into a set of persistent, comparable analyses.
+
+Finally, everything defined along these axes can be projected onto 3D structures or models, to bring sequence-based observations into their structural context.
+
+\subsection{Instances}
+\label{intro-db-instance}
+An \textbf{instance} is a saved state of the alignment together with everything computed or defined on it. It records:
+\begin{itemize}
+  \item the sequences it contains, their order and their alignment;
+  \item the clustering of the sequences (with the method and the residue zones used to compute it);
+  \item the features (domains, variants, conservation scores, \ldots);
+  \item the annotations, trees and overview windows attached to it.
 \end{itemize}
 
-The taxonomic depth constitutes the second axis:
+Instances are not successive versions of a file: they are \emph{parallel} hypotheses that coexist and can be compared. Typical ways to create a new instance are:
 \begin{itemize}
-\item \textbf{Global scale:} To define family-wide hallmarks and conserved motifs.
-\item \textbf{Intermediate scale:} To distinguish sub-families by identifying residues specifically conserved within a subgroup.
-\item \textbf{Individual scale:} To pinpoint mutations or unique variations specific to a particular taxon.
-\end{itemize} 
+  \item \textbf{enriching} the alignment: adding sequences, structures or AlphaFold models;
+  \item \textbf{editing} or realigning it, for example to anchor a domain differently;
+  \item \textbf{defining instance custom features}: user-defined, post-translational modifications, pathogenic variants, catalytic residues, exons\ldots;
+  \item \textbf{re-clustering} the taxa with other criteria or methods;
+  \item \textbf{computing conservation}, globally or for each group, or predicting specificity-determining positions.
+\end{itemize}
 
-The third analytical axis focuses on computational contexts, unified within a structural framework. This allows sequence-based features to be spatially mapped and compared directly onto 3D structures.
+When an alignment is loaded, Ordalie creates a first, read-only instance named \textit{Original alignment}. All other instances derive from it, and are created, switched, saved and deleted through the \textit{Instance Bar} (section~\ref{instance-bar}).
 
-\subsection{Database and Instance Management}
-\label{intro-db-instance}
+\subsection{A database-centered workbench}
+At the core of Ordalie lies an embedded \textbf{SQLite database} \citep{soft:sqlite}. All tools read from and write to this database, so that sequences, metadata, instances, features, conservation scores, trees and 3D structures share a single, consistent store.
 
-At the core of Ordalie lies a dedicated \textbf{SQLite database} engine. This architecture ensures high-performance data handling and persistent storage for both system-wide configurations and alignment-specific data.
+The whole session is saved in Ordalie's native \textbf{.ord} file: a single, portable file that holds all the instances and restores the work exactly as it was left, including open trees and overviews and downloaded structures. Using \texttt{.ord} as your working file is therefore strongly recommended. The database scheme is given in Appendix~\ref{chap-schemedb}.
 
-A major strength of this architecture is the ability to perform non-linear, exploratory analyses through a system of \textbf{Instances}. Rather than a linear versioning system, instances in Ordalie represent parallel analytical hypotheses. They allow the user to freeze and compare different interpretations of the same dataset:
+\subsection{The tools at a glance}
+Ordalie gathers in one environment the tools needed to explore an alignment (section~\ref{chap-tools}):
+\begin{itemize}
+  \item \textbf{Alignment Editor}, to curate the alignment by hand; sequences can be added and realigned with the bundled MAFFT program;
+  \item \textbf{Clustering}, to group sequences on one or several numerical criteria (hierarchical clustering with Secator, k-means, mixture models);
+  \item \textbf{Conservation}, to score residue conservation globally and for each group with several methods, and to predict specificity-determining positions (GroupSim);
+  \item \textbf{Phylogenetic trees}, computed with the bundled FastME program, bootstrapped, re-rooted and explored in a dedicated window;
+  \item \textbf{Features}, to import, create, edit and overlay annotation layers;
+  \item \textbf{3D Viewer} and \textbf{Superposition}, to map features onto structures and compare them;
+  \item \textbf{Identity}, \textbf{Search Motif}, \textbf{Overview}, \textbf{Barcode}, \textbf{Features Summary} and \textbf{Annotation}, to measure, navigate, summarize and comment the alignment.
+\end{itemize}
 
-\begin{description}
-    \item[The Database:] Acts as a central, relational repository. By using the native \texttt{.ord} file format, all sequences, metadata, and analytical branches are bundled into a single, portable file, ensuring data integrity across sessions.
-    \item[Instances:] An \textit{instance} captures a specific state of the exploratory process. It is not merely a backup, but a record of a particular scientific choice, such as:
-    \begin{itemize}
-        \item A specific \textbf{clustering strategy} (e.g., comparing different phylogenetic groupings or functional sub-families).
-        \item A unique \textbf{alignment topology}: This allows for the comparison of different ways to register sequence zones. For example, a specific domain can be anchored to one position in one instance and realigned to a different evolutionary landmark in another.
-        \item A unique set of curated \textbf{sequence features} or annotations mapped onto a given alignment solution.
-    \end{itemize}
-\end{description}
+Ordalie is free software, released under the GNU General Public License version~3. It runs on Windows, Linux and MacOS, and its installers bundle every required program, so that nothing else needs to be installed.
 
-Instances are managed via the dedicated \textit{Instance Bar} (see section \ref{instance-bar}), providing a seamless way to switch between different analytical scenarios without data loss.
 
 \newpage
 \section{Ordalie Basics}
@@ -420,7 +444,7 @@ A single feature can encompass multiple \textit{items}; for example, a "Domains"
 \subsubsection{Data Provenance}
 Features can be integrated into Ordalie through three main channels:
 \begin{enumerate}
-    \item \textbf{External software:} Parsing XML output from the Macsims program \cite{soft:macsims}.
+    \item \textbf{External software:} Parsing XML output from the Macsims program \citep{soft:macsims}.
     \item \textbf{Dedicated files:} Using the Ordalie feature file format (see section \ref{chap-featurefile}).
     \item \textbf{Manual curation:} User-defined annotations created via the \textit{Features Editor} tool (see \ref{tool-feateditor}).
 \end{enumerate}
@@ -575,7 +599,7 @@ The Search Motif tool allows for rapid identification of specific sequence patte
 \end{figure}
 
 \subsubsection{Search Pattern Syntax}
-Ordalie adopts the robust \texttt{FindPatterns} syntax from the GCG Wisconsin Package \cite{soft:gcg}. This allows for complex queries, including ambiguous residues and variable-length gaps. A comprehensive guide to this syntax is provided in Appendix \ref{findpatterns}.
+Ordalie adopts the robust \texttt{FindPatterns} syntax from the GCG Wisconsin Package \citep{soft:gcg}. This allows for complex queries, including ambiguous residues and variable-length gaps. A comprehensive guide to this syntax is provided in Appendix \ref{findpatterns}.
 
 \subsubsection{Control Panel}
 The Search Motif interface is minimalist and designed for speed:
@@ -616,9 +640,9 @@ The tool currently supports the following numerical criteria:
 Ordalie automatically determines the optimal number of groups. The clustering algorithms and the methods for defining cluster counts are integrated from the \textbf{Cluspack} package. Available methods include:
 
 \begin{itemize}
-    \item \textbf{K-means / DPC (Density of Points Clustering)} \cite{dpc}: Cluster identification is based on point density criteria, while the final selection is performed via the k-means algorithm.
-    \item \textbf{Hierarchic / Secator} \cite{secator}: Groups are identified through ascending hierarchical classification. Cluster selection is determined by an inertia loss criterion.
-    \item \textbf{Mixture Model} \cite{mixturemodel} / \textbf{AIC} \cite{aic} or \textbf{BIC} \cite{bic}: Data distribution is modeled using Gaussian distributions, with clustering optimized according to the Akaike Information Criterion (AIC) or the Bayesian Information Criterion (BIC).
+    \item \textbf{K-means / DPC (Density of Points Clustering)} \citep{dpc}: Cluster identification is based on point density criteria, while the final selection is performed via the k-means algorithm.
+    \item \textbf{Hierarchic / Secator} \citep{secator}: Groups are identified through ascending hierarchical classification. Cluster selection is determined by an inertia loss criterion.
+    \item \textbf{Mixture Model} \citep{mixturemodel} / \textbf{AIC} \citep{aic} or \textbf{BIC} \citep{bic}: Data distribution is modeled using Gaussian distributions, with clustering optimized according to the Akaike Information Criterion (AIC) or the Bayesian Information Criterion (BIC).
 \end{itemize}
 
 \subsubsection{Control Panel}
@@ -669,7 +693,7 @@ Clicking \textbf{``Compute''} updates the main Ordalie window with the resulting
 
 The \textbf{Tree} tool is divided into two main phases: tree construction, performed within the main Ordalie window, and tree exploration, which takes place in a dedicated visualization window.
 
-The tree is computed using the \textbf{FastME} program \cite{soft:fastme} with default parameters. Ordalie first generates a distance matrix based on identity percentages calculated over the selected residue range (the distance between two sequences is $1 - \mathrm{identity}$). A residue range must be selected before drawing the tree, and at least 10 alignment columns must remain after gap removal. While Bayesian-based algorithms can offer higher precision, FastME provides an excellent balance between computational speed and phylogenetic accuracy.
+The tree is computed using the bundled \textbf{FastME} program \citep{soft:fastme} with default parameters. Ordalie first generates a distance matrix based on identity percentages calculated over the selected residue range (the distance between two sequences is $1 - \mathrm{identity}$). A residue range must be selected before drawing the tree, and at least 10 alignment columns must remain after gap removal. While Bayesian-based algorithms can offer higher precision, FastME provides an excellent balance between computational speed and phylogenetic accuracy.
 
 \subsubsection{Control Panel for Tree Building}
 \label{control-tree}
@@ -764,7 +788,7 @@ Evolutionary pressure, which maintains the structure and function of protein fam
 Ordalie provides a comprehensive suite of methods to quantify this conservation. Users can experiment with different algorithms, and results are stored temporarily during the session. Once a computation is saved, it is integrated as a new \textbf{Feature} within the instance, making it available for visualization and analysis across all other Ordalie tools.
 
 \subsubsection{Conservation Methods}
-Residue conservation can be measured using various established metrics \cite{valdar, johansson}. Ordalie implements several standard algorithms alongside two proprietary methods.
+Residue conservation can be measured using various established metrics \citep{valdar, johansson}. Ordalie implements several standard algorithms alongside two proprietary methods.
 
 \paragraph{The 'Threshold' Method}
 This is a simple frequency-based counting method. Two pre-set thresholds define the levels of conservation:
@@ -784,18 +808,18 @@ These methods follow a two-step statistical approach and only process columns wh
 
 Available automatic methods include:
 \begin{itemize}
-\item \textbf{BILD (Bayesian Inferred Log-Likelihood Divergence)}: A Bayesian scoring method that assesses column conservation by comparing a posterior distribution, derived from Dirichlet mixtures, against a background null model \cite{bild}. It is particularly robust for small alignments as it uses prior biological knowledge to stabilize frequency estimations, making it highly effective for identifying functional motifs with limited data.
-\item \textbf{Shannon Entropy}: A classic information-theoretic metric that quantifies the uncertainty or randomness at a specific alignment position \cite{meth:shannona,meth:shannonb}. The score is calculated based on the frequencies of the observed residues in a column; a lower entropy signifies a highly conserved position, while a higher entropy reflects high variability. It serves as the baseline for most evolutionary conservation analyses.
-\item \textbf{Liu}: An entropy-based approach proposed by Liu \emph{et al.} \cite{liu2} that quantifies conservation by measuring the reduction in uncertainty at a specific position. Unlike Shannon's classic entropy, this method incorporates sequence weighting or stereochemical properties to better distinguish between purely invariant columns and those exhibiting conservative substitutions.
-\item \textbf{Mean Distances}: The matrix-based algorithm popularized by ClustalX \cite{soft:clustalx}. It calculates the average of all pairwise scores between residues in a column using a substitution matrix (e.g., BLOSUM or PAM). This method effectively captures the "average" biochemical similarity.
-\item \textbf{JSD (Jensen-Shannon Divergence)}: A powerful information-theoretic metric used to measure the distance between the observed residue distribution in a column and a reference background distribution (e.g., BLOSUM62 frequencies) \cite{method:jsd}. The JSD is symmetric and bounded, providing a normalized score.
+\item \textbf{BILD (Bayesian Inferred Log-Likelihood Divergence)}: A Bayesian scoring method that assesses column conservation by comparing a posterior distribution, derived from Dirichlet mixtures, against a background null model \citep{bild}. It is particularly robust for small alignments as it uses prior biological knowledge to stabilize frequency estimations, making it highly effective for identifying functional motifs with limited data.
+\item \textbf{Shannon Entropy}: A classic information-theoretic metric that quantifies the uncertainty or randomness at a specific alignment position \citep{meth:shannona,meth:shannonb}. The score is calculated based on the frequencies of the observed residues in a column; a lower entropy signifies a highly conserved position, while a higher entropy reflects high variability. It serves as the baseline for most evolutionary conservation analyses.
+\item \textbf{Liu}: An entropy-based approach proposed by Liu \emph{et al.} \citep{liu2} that quantifies conservation by measuring the reduction in uncertainty at a specific position. Unlike Shannon's classic entropy, this method incorporates sequence weighting or stereochemical properties to better distinguish between purely invariant columns and those exhibiting conservative substitutions.
+\item \textbf{Mean Distances}: The matrix-based algorithm popularized by ClustalX \citep{soft:clustalx}. It calculates the average of all pairwise scores between residues in a column using a substitution matrix (e.g., BLOSUM or PAM). This method effectively captures the "average" biochemical similarity.
+\item \textbf{JSD (Jensen-Shannon Divergence)}: A powerful information-theoretic metric used to measure the distance between the observed residue distribution in a column and a reference background distribution (e.g., BLOSUM62 frequencies) \citep{method:jsd}. The JSD is symmetric and bounded, providing a normalized score.
 \item \textbf{Vector Norm}: A proprietary method that projects amino acids into a multidimensional physicochemical space, primarily defined by properties such as Van der Waals volume and polarity. The score is calculated as the magnitude of the mean property vector in this space; a high norm indicates a strong consensus where residues share similar physical constraints. See Appendix \ref{meth-vectornorm} for the detailed geometric derivation.
 \item \textbf{Multi}: A meta-scoring hybrid approach designed to increase the signal-to-noise ratio. By combining orthogonal metrics chosen by the user through a dedicated window, it aggregates complementary methods that do not measure exactly the same properties. The scores of the chosen methods are standardized before being combined.
 \end{itemize}
 
 \subsubsection{Specificity-Determining Positions: GroupSim}
 \label{tool-groupsim}
-Specificity-determining positions are columns that are conserved within each group of sequences but differ between groups, \emph{i.e.} residues potentially responsible for the functional specialization of sub-families. They are predicted by the \textbf{GroupSim} method, below a separator line at the end of the \textbf{Method} menu, with \textbf{Compute}. Ordalie implements the GroupSim+ConsWin method of Capra and Singh \cite{groupsim}, using the groups currently defined as specificity groups (see the Clustering tool, section \ref{tool-clustering}); the computation is fast (less than a second for 155 sequences and 1985 columns) and deterministic. For each column:
+Specificity-determining positions are columns that are conserved within each group of sequences but differ between groups, \emph{i.e.} residues potentially responsible for the functional specialization of sub-families. They are predicted by the \textbf{GroupSim} method \citep{groupsim}, below a separator line at the end of the \textbf{Method} menu, with \textbf{Compute}. Ordalie implements the GroupSim+ConsWin method of Capra and Singh \citep{groupsim}, using the groups currently defined as specificity groups (see the Clustering tool, section \ref{tool-clustering}); the computation is fast (less than a second for 155 sequences and 1985 columns) and deterministic. For each column:
 \begin{enumerate}
     \item \textbf{GroupSim}: the mean identity of the pairs of residues of each group, averaged over the groups, minus the mean identity between the residues of two groups, averaged over all the pairs of groups; this difference is multiplied by the fraction of residues of the groups that are not gaps.
     \item \textbf{ConsWin}: as positions near conserved positions are more likely to be functional, the GroupSim score is combined with the mean conservation (Jensen-Shannon divergence) of the 3 columns on each side: $0.7\times$GroupSim $+\ 0.3\times$window conservation.
@@ -1213,9 +1237,9 @@ Opens an alignment file. Several file formats are recognized:
 \begin{itemize}
 \item TFA (Fasta) file format, extensions \texttt{.tfa}, \texttt{.fa}, \texttt{.fasta}, \texttt{.tfasta}.
 \item MSF (Multiple Sequence File, GCG Wisconsin Package) format, extension .msf.
-\item Macsim/XML format. The Macsim format is an XML file output of the MACSIMS program or server (see \cite{soft:macsims} and \url{http://www.lbgi.fr/~julie/MACSIMS/} for details). Accepted extensions are .xml, .macsim, .macsims.
-\item ALN (ClustalW) file format \cite{soft:clustalw}, extensions \texttt{.aln}, \texttt{.clustal}.
-\item RSF file format (Rich Sequence File), as output by the SeqLab program \cite{soft:seqlab}, extension .rsf.
+\item Macsim/XML format. The Macsim format is an XML file output of the MACSIMS program or server (see \citep{soft:macsims} and \url{http://www.lbgi.fr/~julie/MACSIMS/} for details). Accepted extensions are .xml, .macsim, .macsims.
+\item ALN (ClustalW) file format \citep{soft:clustalw}, extensions \texttt{.aln}, \texttt{.clustal}.
+\item RSF file format (Rich Sequence File), as output by the SeqLab program \citep{soft:seqlab}, extension .rsf.
 \item ORD (Ordalie) file, Ordalie specific file format, extension \texttt{.ord}.
 \end{itemize}
 
@@ -1297,7 +1321,7 @@ Figure~\ref{preferences} shows the \textit{Preferences} panel. Clicking an item 
 \item \textbf{Editor}
 \begin{itemize}
 \item \textbf{Lock sequences at start-up:} By default, only gaps can be added or removed. Selecting \textit{Yes} allows amino acid insertion or deletion in the editor.
-\item \textbf{Residue mapping colors:} Defines how residues are displayed in the editor. The default scheme is based on the SeqLab editor \cite{soft:seqlab}. The \textit{Colorblind Mapping} button selects a colour scheme suited to colour-blind users, and \textit{Default Mapping} restores the original colours. The residue colours are kept separately for protein and nucleic acid alignments.
+\item \textbf{Residue mapping colors:} Defines how residues are displayed in the editor. The default scheme is based on the SeqLab editor \citep{soft:seqlab}. The \textit{Colorblind Mapping} button selects a colour scheme suited to colour-blind users, and \textit{Default Mapping} restores the original colours. The residue colours are kept separately for protein and nucleic acid alignments.
 \end{itemize}
 
 \item \textbf{3D Display}
@@ -1382,7 +1406,7 @@ Launches the Search Motif tool; for further details, see Section \ref{tool-motif
 \label{tool-inforetrieve}
 This command retrieves up-to-date information for specific sequences by querying their original databases. Upon invocation, a dialog box appears asking whether to process all sequences or only the selected ones. Once confirmed, Ordalie queries the corresponding databases to fetch the latest metadata. 
 
-If any amino acid sequences have been updated in the database, they will be automatically realigned with the existing sequences using the MAFFT program. After completion, a summary window displays the number of updates performed for Accession, Phylum, Taxa ID, Organism, Description, and the amino acid sequence itself. Below the summary table, the ``Show details...'' button opens a web page providing a detailed log of the changes for each sequence.
+If any amino acid sequences have been updated in the database, they will be automatically realigned with the existing sequences using the MAFFT program \citep{soft:mafft, soft:mafft4}. After completion, a summary window displays the number of updates performed for Accession, Phylum, Taxa ID, Organism, Description, and the amino acid sequence itself. Below the summary table, the ``Show details...'' button opens a web page providing a detailed log of the changes for each sequence.
 
 \subsubsection{Edit Sequence Information}
 \label{tool-editinfoseq}
@@ -1453,7 +1477,7 @@ A structure can be added by specifying a PDB ID (for automatic download from the
 Launches the Alignment Editor tool; see Section \ref{tool-editor}.
 
 \subsubsection{Re-Align Sequences}
-Re-aligns the selected sequences using the MAFFT program \cite{soft:mafft, soft:mafft2, soft:mafft3, soft:mafft4}. The selected sequences are first degapped and then re-aligned against the remaining sequences. The re-aligned sequences maintain their original vertical positions within the instance.
+Re-aligns the selected sequences using the MAFFT program \citep{soft:mafft, soft:mafft2, soft:mafft3, soft:mafft4}. The selected sequences are first degapped and then re-aligned against the remaining sequences. The re-aligned sequences maintain their original vertical positions within the instance.
 
 \subsubsection{Clustering}
 Launches the Clustering tool; see Section \ref{tool-clustering}.
@@ -1615,7 +1639,7 @@ viewpdb <structure> ?<structure> ...?
 \section{Appendix}
 \subsection{The Ordalie database scheme}
 \label{chap-schemedb}
-The core of Ordalie is built around an in-memory SQLite database \cite{soft:sqlite} whose schema is given in figure \ref{ordalie-db-scheme}.
+The core of Ordalie is built around an in-memory SQLite database \citep{soft:sqlite} whose schema is given in figure \ref{ordalie-db-scheme}.
 
 \begin{figure}[htbp]
 \includegraphics[width=\textwidth, keepaspectratio=true]{ordalie-db-scheme.png}
@@ -1664,7 +1688,7 @@ The pattern <GACCAT can only be found if it occurs at the beginning of the seque
 
 \subsection{The GroupSim scoring method}
 \label{meth-groupsim}
-This is the GroupSim+ConsWin method of Capra and Singh \cite{groupsim}, with the identity matrix, as in the reference program of the authors. Residues B, Z and X are read as D, Q and gap. The gap is the 21st symbol of the alphabet: two gaps are identical. At column $p$, for a group $g$ of $n_g$ residues (gaps included, non-standard residues excluded), $n_g(a)$ of type $a$:
+This is the GroupSim+ConsWin method of Capra and Singh \citep{groupsim}, with the identity matrix, as in the reference program of the authors. Residues B, Z and X are read as D, Q and gap. The gap is the 21st symbol of the alphabet: two gaps are identical. At column $p$, for a group $g$ of $n_g$ residues (gaps included, non-standard residues excluded), $n_g(a)$ of type $a$:
 \begin{equation}
 W_g = \frac{\sum_a n_g(a)\,(n_g(a)-1)/2}{n_g(n_g-1)/2} \qquad (W_g = 0 \textrm{ if } n_g < 2), \qquad
 B_{gh} = \frac{\sum_a n_g(a)\,n_h(a)}{n_g\,n_h}
@@ -1760,8 +1784,8 @@ The output of this algorithm provides along with the RMS, the orientation matrix
 The alignment file, if given, must always be the first argument, e.g.\ \texttt{ordalie myali.xml -convert TFA -outfile myali.tfa}. \texttt{ordalie help} prints a short help.
 
 \newpage
-\bibliographystyle{bmc-mathphys}
-\bibliography{soft,methods,msa,dbs}
+\bibliographystyle{abbrvnat}
+\bibliography{soft,methods,msa,dbs, art-biblio, biology}
 
 
 \end{document}
