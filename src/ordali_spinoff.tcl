@@ -326,7 +326,7 @@ proc MSAInfoHelp {} {
     puts "\t  + global : reports physico-chemical information for all proteins like length, isoelectric point, molecular weight."
     puts "\t  + seq : reports accession, ID, length, organism and taxonomy ID of each sequence."
     puts "\t  + all : reports all above information."
-    puts "\t-instance <n> : with an ORD file (compulsory), number in the list (1 : Original alignment) or label (M5 for \"M5 - ...\") of the instance to be treated. A wrong value lists the instances."
+    puts "\t-instance <n> : with an ORD file (compulsory), number in the list (1 : Original alignment) or label (I5 for \"I5 - ...\") of the instance to be treated. A wrong value lists the instances."
     puts "\nSeveral information types can be specified separated by comas WITHOUT WHITE SPACES."
     puts "\nNOTE: With HTML format, all tables can be exported as a CSV file.\n"
     
@@ -344,7 +344,7 @@ proc MSACutHelp {{code 0}} {
     puts "NOTE : Several -fromseq/-toseq pairs can be specified. If none, all the sequences are kept."
     puts "\t-format <tfa|msf|xml|aln> : output format. If the -format key is not specified, the output alignment will have the same format as the input alignment (xml for an ord file)."
     puts "\t-outfile <filename> : output file name. If no -outfile is specified, the output file name is the rootname of the input alignment followed by '_cut' and the output format (D_maj.tfa -> D_maj_cut.tfa)."
-    puts "\t-instance <n> : with an ORD file (compulsory), number in the list (1 : Original alignment) or label (M5 for \"M5 - ...\") of the instance to be cut. A wrong value lists the instances."
+    puts "\t-instance <n> : with an ORD file (compulsory), number in the list (1 : Original alignment) or label (I5 for \"I5 - ...\") of the instance to be cut. A wrong value lists the instances."
     puts "\t-relative <global|seq-name> : By default the positions are global alignment coordinates (columns). If a seq-name is specified, then the positions are residue numbers of the seq-name sequence."
     puts ""
 
@@ -717,7 +717,7 @@ proc MSAConvertHelp {} {
     puts "\t- aln : Clustal format"
     puts "\t- ord : ordalie format"
     puts ""
-    puts "With an ORD input file, the key -instance <n> is compulsory : number in the list (1 : Original alignment) or label (M5 for \"M5 - ...\") of the instance to be converted. A wrong value lists the instances. An ORD output file keeps all the instances."
+    puts "With an ORD input file, the key -instance <n> is compulsory : number in the list (1 : Original alignment) or label (I5 for \"I5 - ...\") of the instance to be converted. A wrong value lists the instances. An ORD output file keeps all the instances."
     puts ""
     puts "If the key -output is not specified, the output file will have the same name as the input file with an extension corresponding to the required format."
     puts ""
@@ -750,7 +750,7 @@ proc NomDuProgramme {} {
 # -instance <n> of msacut, msaconvert and msainfo : the instance of an ORD
 # file to be treated, compulsory with an ORD file (it holds several
 # alignments). <n> is the number of the instance in the list of the
-# instance bar (1 : Original alignment) or its label (M5 for "M5 - ..."). Removes the key from
+# instance bar (1 : Original alignment) or its label (I5 for "I5 - ..."). Removes the key from
 # Largs and keeps the value in ::SpinoffInstance, used by
 # SpinoffChoisitInstance once the ORD file is read.
 proc SpinoffInstance {prog Largs} {
@@ -767,7 +767,7 @@ proc SpinoffInstance {prog Largs} {
 
     set isORD [expr {[string tolower [file extension $fileIn]] eq ".ord"}]
     if {$isORD && [string trim $::SpinoffInstance] eq ""} {
-	puts "\nError !\n$fileIn is an ORD file, which holds several instances (alignments) :\nthe key '-instance <n>' is required, <n> being the number of the instance in the list (1 : Original alignment) or its label (M5 for \"M5 - ...\").\nA wrong value lists the instances of the file.\n"
+	puts "\nError !\n$fileIn is an ORD file, which holds several instances (alignments) :\nthe key '-instance <n>' is required, <n> being the number of the instance in the list (1 : Original alignment) or its label (I5 for \"I5 - ...\").\nA wrong value lists the instances of the file.\n"
 	exit 1
     }
     if {! $isORD && $::SpinoffInstance ne ""} {
@@ -806,8 +806,8 @@ proc SpinoffChoisitInstance {} {
     if {[string is entier -strict $v] && $v >= 1 && $v <= [llength $Lpk]} {
 	set i [expr {$v - 1}]
     } else {
-	# the label of the instance : first word of its name (M5 in
-	# "M5 - Kinetoplatids"). The whole name can not be given : the
+	# the label of the instance : first word of its name (I5 in
+	# "I5 - Kinetoplastids"). The whole name can not be given : the
 	# command line is split on spaces.
 	set i [lsearch -exact -nocase [lmap nm $Lnm {lindex [split $nm " "] 0}] $v]
     }

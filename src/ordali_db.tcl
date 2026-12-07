@@ -421,7 +421,7 @@ proc UpdateFromOrdaliDB {} {
     # current one : its name would already exist)
     set CompteurDeMac [$db eval {select max(pk_snap) from snapshot}]
     foreach m [LesMacs] {
-	if {[regexp {^M([0-9]+) } $m tmp n] && $n > $CompteurDeMac} {
+	if {[regexp {^[MI]([0-9]+) } $m tmp n] && $n > $CompteurDeMac} {
 	    set CompteurDeMac $n
 	}
     }
