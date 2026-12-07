@@ -38,6 +38,7 @@ proc NettoieCopieLib {dir} {
     foreach f $Lf {
 	set n [file tail $f]
 	if {[string match *~ $n] || [string match *.bak_* $n] \
+		|| [string match *.orig $n] \
 		|| [string match #*# $n] || $n eq "ttt.log"} {
 	    file delete -force $f
 	}

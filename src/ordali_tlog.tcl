@@ -78,8 +78,10 @@ proc ParseTLogLines {Log {id ""}} {
 		set n [incr TbLog(i[string totitle $what])]
 		set it "${what}_$n"
 		if {$what eq "tabular"} {
-		    set TbLog($it,TitleCols) ""
-		    set TbLog($it,TypeCols) ""
+		    # with the prefix of the enclosing block (a tabular inside
+		    # a table had no TitleCols : LogInBrowser failed)
+		    set TbLog(${id}$it,TitleCols) ""
+		    set TbLog(${id}$it,TypeCols) ""
 		}
 		
 		lappend TbLog(${id}LElt) $it
@@ -239,6 +241,10 @@ proc OutputTLog {{what HTML} {Log ""} {filout ""} {add ""}} {
 proc TLogTo {what aT} {
     upvar $aT T
     
+    # a block with nothing inside has no LElt
+    if {! [info exists T(LElt)]} {
+	return
+    }
     foreach elt $T(LElt) {
 	unset -nocomplain Tbl
 	array set Tbl [array get T "$elt,*"]
@@ -594,14 +600,21 @@ proc ButtonExportTableAsCSV {text} {
 proc Tabular2HTML {aT {id ""} {text ""}} {
     upvar $aT tbl
     #parray tbl
-    if {[set id $tbl(Id)] ne ""} {
-	Html_Append "<div id=$tbl(Id)>"
+    # Id and TitleCols are optional : a table logged without column
+    # titles has no TitleCols element (same tests as Tabular2Text)
+    if {[info exists tbl(Id)]} {
+	set id $tbl(Id)
+    } else {
+	set id ""
+    }
+    if {$id ne ""} {
+	Html_Append "<div id=$id>"
     } else {
 	Html_Append "<div>"
     }
     
     Html_Append "<table border='1px'>"
-    if {$tbl(TitleCols) != {}} {
+    if {[info exists tbl(TitleCols)] && $tbl(TitleCols) ne {}} {
 	Html_Append "<thead>"
 	Html_Append "<tr>"
 	foreach c $tbl(TitleCols) {
@@ -652,13 +665,15 @@ proc Tabular2HTML {aT {id ""} {text ""}} {
 proc Table2HTML {aT} {
     upvar $aT tbl
 
-    set id ""
-    if {[set id $tbl(Id)] ne ""} {
-	Html_Append "<div id=$tbl(Id)>"
+    if {[info exists tbl(Id)]} {set id $tbl(Id)} else {set id ""}
+    if {$id ne ""} {
+	Html_Append "<div id=$id>"
     } else {
 	Html_Append "<div>"
     }
 
+    # an empty table has no LElt
+    if {! [info exists tbl(LElt)]} {set tbl(LElt) {}}
     set title "" ; set subtitle ""
     foreach elt $tbl(LElt) {
 	switch -regexp -- $elt {
@@ -946,6 +961,8 @@ proc Table2Text {aT} {
     upvar $aT tbl
     global TextOut
 
+    # an empty table has no LElt
+    if {! [info exists tbl(LElt)]} {set tbl(LElt) {}}
     foreach elt $tbl(LElt) {
 	switch -regexp -- $elt {
 	    {^title\_} {

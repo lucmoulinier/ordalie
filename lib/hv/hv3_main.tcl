@@ -688,6 +688,10 @@ proc gui_build {widget_array} {
     set w ".tcpbrowser"
     set BrowserToplevel $w
     toplevel $w
+    # Ordalie : the browser is a sub-window of Ordalie. When it is closed,
+    # destroy the objects created by gui_menu (the ::hv3::config destructor
+    # cancels its PollConfiguration loop, which otherwise runs every 2 s)
+    bind $w <Destroy> [list gui_cleanup $w %W]
 
     # Create the top bit of the GUI - the URI entry and buttons.
     frame $w.toolbar
@@ -803,6 +807,25 @@ proc gui_populate_menu {eMenu menu_widget} {
 	    error "gui_populate_menu: No such menu: $eMenu"
 	}
     }
+}
+
+# Ordalie : called by the <Destroy> binding of the browser toplevel.
+# A <Destroy> bound to a toplevel is also received for each of its
+# children : only the toplevel itself is handled.
+proc gui_cleanup {w W} {
+    if {$W ne $w} return
+    foreach k {debug_menu search file_menu config} {
+	if {[info exists ::hv3::G($k)]} {
+	    catch {$::hv3::G($k) destroy}
+	    unset ::hv3::G($k)
+	}
+    }
+    foreach a [after info] {
+	if {[string match gui_set_memstatus* [lindex [after info $a] 0]]} {
+	    after cancel $a
+	}
+    }
+    return
 }
 
 proc gui_menu {widget_array} {
@@ -1042,8 +1065,11 @@ proc gui_set_memstatus {widget_array} {
 	    append status "          Tcl Heap: ${nBytes} in $nAllocs allocs"
 	}
 
-	$G(status_label) configure -text $status
-	after 2000 [list gui_set_memstatus $widget_array]
+	# Ordalie : stop when the browser window has been closed
+	if {[winfo exists $G(status_label)]} {
+	    $G(status_label) configure -text $status
+	    after 2000 [list gui_set_memstatus $widget_array]
+	}
     }
 }
 
@@ -1109,7 +1135,11 @@ proc hv3_main {args} {
 	$::hv3::G(config) configure -enablejavascript 1
     }
 
-    ::hv3::downloadmanager ::hv3::the_download_manager
+    # Ordalie : the browser can be opened again after being closed ; the
+    # download manager is kept (a download may still be running)
+    if {[info commands ::hv3::the_download_manager] eq ""} {
+	::hv3::downloadmanager ::hv3::the_download_manager
+    }
 
     # After the event loop has run to create the GUI, run [main2]
     # to load the startup document. It's better if the GUI is created first,
