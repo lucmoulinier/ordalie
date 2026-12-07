@@ -153,7 +153,7 @@ proc RemplitOrdaliDB {} {
     #
     #####################
     set pkm 1
-    set titre "M[NumeroNewMac] - original alignment"
+    set titre "I[NumeroNewMac] - original alignment"
     LesDefauts IxMacCourant $pkm
     LesDefauts NmMacCourant $titre
 
@@ -203,10 +203,10 @@ proc RemplitOrdaliDB {} {
     ################
     incr pkm
     if {[TypeAli] eq "XML"} {
-	set titre "M$pkm - macsims alignment"
+	set titre "I$pkm - macsims alignment"
 	set name "macsim alignment"
     } else {
-	set titre "M$pkm - working alignment"
+	set titre "I$pkm - working alignment"
 	set name "working alignment"
     }
     LesDefauts IxMacCourant $pkm
@@ -1338,7 +1338,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 	    set ctitre [lindex [ClusteringDuMac name] 0]
 	    set new 0
 	} else {
-	    set atitre "M[NumeroNewMac] - $titre"
+	    set atitre "I[NumeroNewMac] - $titre"
 	    set adesc  $desc
 	    set ctitre [lindex [ClusteringDuMac name] 0]
 	    set new 1

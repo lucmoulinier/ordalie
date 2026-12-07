@@ -1560,7 +1560,7 @@ Besides the graphical application, Ordalie provides five small programs that per
 
 The input alignment is always the first argument. Its format is deduced from its extension (\texttt{.xml}/\texttt{.macsim}, \texttt{.tfa}/\texttt{.fasta}, \texttt{.msf}, \texttt{.aln}, \texttt{.ord}), or detected from its content. The other arguments are key/value pairs, separated by spaces, in any order.
 
-\attention{An ORD file holds several instances (alignments). With an ORD input file, \texttt{msainfo}, \texttt{msaconvert} and \texttt{msacut} require the key \texttt{-instance <n>}, \texttt{<n>} being either the number of the instance in the instance list (1 is the \textit{Original alignment}) or its label (\texttt{M5} for the instance named \texttt{M5 - Kinetoplastids}). The full name of an instance can not be given, since the command line is split on spaces. A wrong value prints the list of the instances of the file. With any other file, \texttt{-instance} is ignored.}
+\attention{An ORD file holds several instances (alignments). With an ORD input file, \texttt{msainfo}, \texttt{msaconvert} and \texttt{msacut} require the key \texttt{-instance <n>}, \texttt{<n>} being either the number of the instance in the instance list (1 is the \textit{Original alignment}) or its label (\texttt{I5} for example). The full name of an instance can not be given, since the command line is split on spaces. A wrong value prints the list of the instances of the file. With any other file, \texttt{-instance} is ignored.}
 
 \subsection{msainfo}
 \texttt{msainfo} computes information on an alignment and writes it as a report, in the same form as the Ordalie log window.
