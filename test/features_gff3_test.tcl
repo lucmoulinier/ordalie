@@ -161,6 +161,15 @@ proc Act {} {
     set m [TgLit [TgEcrit c.feat "FEATURE FO\n$s1;local;3;7;pasunecouleur;;x\n$s1;local;3;7;green;;y\n"]]
     V "couleur inconnue écartée, l'autre gardée" {[string first "not a colour known" $m] != -1 && [llength $::TabSF($s1,FO)] == 1} $m
 
+    puts "=== format Ordalie : PROPAGATE s'applique à toutes les lignes qui suivent la déclaration"
+    TgVide
+    set m [TgLit [TgEcrit p.feat "FEATURE FP PROPAGATE all\n$s1;local;3;7;red;;a\n$s1;local;12;14;red;;b\n$s2;global;20;25;blue;;c\nFEATURE FN\n$s1;local;3;7;red;;d\n"]]
+    V "lecture sans message" {$m eq ""} $m
+    set nall [llength $::SDG(GroupeToutLeMonde)]
+    set nok [llength [lmap k [array names ::TabSF *,FP] {expr {[llength $::TabSF($k)] == 3 ? 1 : [continue]}}]]
+    V "les 3 lignes du bloc propagées dans toutes les séquences" {[llength [array names ::TabSF *,FP]] == $nall && $nok == $nall} "$nok / $nall"
+    V "bloc suivant sans PROPAGATE non propagé" {[llength [array names ::TabSF *,FN]] == 1}
+
     puts "=== fenêtre d'export"
     set ::ListeTypesDeFeatures {G}
     catch {unset ::WFeat}
