@@ -1993,8 +1993,12 @@ proc WindowWriteFeatureFile {} {
     if {! [info exists WFeat(seqs)]} {
 	set WFeat(seqs) "all"
     }
+    if {! [info exists WFeat(format)]} {
+	set WFeat(format) "feat"
+    }
     if {! [info exists WFeat(file)] || $WFeat(file) eq ""} {
-	set WFeat(file) "[file rootname [set Defauts(Fichier[TypeAli])]].feat"
+	set ext [expr {$WFeat(format) eq "gff3" ? ".gff3" : ".feat"}]
+	set WFeat(file) "[file rootname [set Defauts(Fichier[TypeAli])]]$ext"
     }
 
     toplevel $w
@@ -2053,8 +2057,31 @@ proc WindowWriteFeatureFile {} {
     grid $wf.fseq.seqsel -row 1 -column 0 -sticky w -padx 15
     grid $wf.fseq.seqall -row 2 -column 0 -sticky w -padx 15 
 
+    frame $wf.fformat
+    grid $wf.fformat -row 3 -column 0 -sticky ew -padx 5
+
+    label $wf.fformat.lab \
+	-fg $Defauts(ForeAppli) \
+	-text "File format :" \
+	-justify left -anchor w
+    radiobutton $wf.fformat.feat \
+	-text "Ordalie feature file" \
+	-variable WFeat(format) \
+	-relief flat \
+	-value "feat" \
+	-command ChangeFormatFeatureFile
+    radiobutton $wf.fformat.gff3 \
+	-text "GFF3" \
+	-variable WFeat(format) \
+	-relief flat \
+	-value "gff3" \
+	-command ChangeFormatFeatureFile
+    grid $wf.fformat.lab -row 0 -column 0 -sticky w -padx 5
+    grid $wf.fformat.feat -row 1 -column 0 -sticky w -padx 15
+    grid $wf.fformat.gff3 -row 2 -column 0 -sticky w -padx 15
+
     frame $wf.ffile
-    grid $wf.ffile -row 3 -column 0 -sticky ew -padx 5
+    grid $wf.ffile -row 4 -column 0 -sticky ew -padx 5
 
     label $wf.ffile.lab \
 	-text "File name" \
@@ -2068,7 +2095,7 @@ proc WindowWriteFeatureFile {} {
 
     ttk::frame $wf.fbut \
 	-style FrmBtnCtrl.TFrame
-    grid $wf.fbut -row 4 -column 0 -sticky ew -padx 5 -pady {20 5}
+    grid $wf.fbut -row 5 -column 0 -sticky ew -padx 5 -pady {20 5}
     button $wf.fbut.cancel \
 	-text "Cancel" \
 	-bg red \
@@ -2082,7 +2109,20 @@ proc WindowWriteFeatureFile {} {
 
     FenetreAuCentre $w
     update idletasks
-    
+
+    return
+}
+
+
+proc ChangeFormatFeatureFile {} {
+    # the extension of the output file follows the chosen format
+    global WFeat
+
+    set ext [expr {$WFeat(format) eq "gff3" ? ".gff3" : ".feat"}]
+    if {[file extension $WFeat(file)] in {.feat .gff3 .gff}} {
+	set WFeat(file) "[file rootname $WFeat(file)]$ext"
+    }
+
     return
 }
 
@@ -2128,8 +2168,16 @@ proc WriteFeatureFile {what} {
 	return
     }
 
-    # Now export everything
+    # Now export everything, in the Ordalie format or in GFF3
+    # (see ReadRawFeatureFile)
+    if {! [info exists WFeat(format)]} {
+	set WFeat(format) "feat"
+    }
+    set gff [expr {$WFeat(format) eq "gff3"}]
     set Llignes {}
+    if {$gff} {
+	lappend Llignes "##gff-version 3"
+    }
     foreach feat [array names WFeat "LFeat,*"] {
 	if {! $WFeat($feat)} {
 	    continue
@@ -2137,8 +2185,10 @@ proc WriteFeatureFile {what} {
 	# feature names may contain a comma
 	set feat [string range $feat [string length "LFeat,"] end]
 
-	lappend Llignes "FEATURE $feat"
-	lappend Llignes ""
+	if {! $gff} {
+	    lappend Llignes "FEATURE $feat"
+	    lappend Llignes ""
+	}
 	foreach seq $Lseqs {
 	    if {! [info exists TabSF($seq,$feat)]} {
 		continue
@@ -2155,17 +2205,40 @@ proc WriteFeatureFile {what} {
 		if {$csys eq "local"} {
 		    # position in the sequence without gaps
 		    # (PDB residue number for PDB sequences)
-		    set dg [DonnePosGS $seq $dg]
-		    set fg [DonnePosGS $seq $fg]
+		    set ldg [DonnePosGS $seq $dg]
+		    set lfg [DonnePosGS $seq $fg]
+		    # a residue number with an insertion code can't be
+		    # read back ; GFF3 positions start at 1 : written
+		    # in alignment columns
+		    if {! [string is integer -strict $ldg] || ! [string is integer -strict $lfg] || ($gff && ($ldg < 1 || $lfg < 1))} {
+			set csys "global"
+		    }
+		}
+		if {$csys eq "local"} {
+		    set dg $ldg
+		    set fg $lfg
 		} else {
 		    # column in the alignment
 		    incr dg
 		    incr fg
 		}
-		lappend Llignes "$seq;$csys;$dg;$fg;$col;$score;$note"
+		if {$gff} {
+		    set Lat [list "color=[EncodeGFF3 $col 1]" "csys=$csys"]
+		    if {$note ne ""} {
+			lappend Lat "Note=[EncodeGFF3 $note 1]"
+		    }
+		    if {$score eq ""} {
+			set score "."
+		    }
+		    lappend Llignes [join [list [EncodeGFF3 $seq] Ordalie [EncodeGFF3 $feat] $dg $fg $score . . [join $Lat "\;"]] "\t"]
+		} else {
+		    lappend Llignes "$seq;$csys;$dg;$fg;$col;$score;$note"
+		}
 	    }
 	}
-	lappend Llignes ""
+	if {! $gff} {
+	    lappend Llignes ""
+	}
     }
 
     if {[catch {
@@ -2253,12 +2326,10 @@ proc checkwritefeature {} {
 }
 
 proc ReadRawFeatureFile {{file ""}} {
-    global LNOrdali Sequences TabSF ListeTypesDeFeatures EFeat SDG GroupeDeLaSequence
-
-    # format :
-    # FEATURE <FeatName> ?PROPAGATE? ?all|group?
-    # <seq. name>;<coords. syst.>;<start>;<stop>;<color>;<score>;<note>"
-    #
+    # Reads a feature file and adds its items to the features.
+    # Two formats : the Ordalie feature file (see
+    # LitLignesFeaturesOrdalie) and GFF3, recognized by its first
+    # line "##gff-version 3" (see LitLignesFeaturesGFF3)
 
     if {$file eq ""} {
 	set file [DemandeEtOuvreFichier txt 1]
@@ -2270,17 +2341,56 @@ proc ReadRawFeatureFile {{file ""}} {
 	return
     }
 
-    #    FaireAttendre "Please wait ...\nParsing feature file ..."
-
-    array set TFtmp {}
     set Ll [LesLignesDuFichier $file]
-    set Lg {}
+    set Lrec {}
+    set LnewFeat {}
+    if {[EstUnFichierGFF3 $Ll]} {
+	set ok [LitLignesFeaturesGFF3 $Ll Lrec LnewFeat]
+    } else {
+	set ok [LitLignesFeaturesOrdalie $Ll Lrec LnewFeat]
+    }
+    if {! $ok} {
+	# reading cancelled, message already given
+	return
+    }
+
+    AjouteItemsDeFeatures $file $Lrec $LnewFeat
+
+    return
+}
+
+
+proc EstUnFichierGFF3 {Ll} {
+    # a GFF3 file starts with the directive ##gff-version 3
+    # (possibly 3.1.26)
+    foreach l $Ll {
+	set l [string trim $l]
+	if {$l eq ""} {
+	    continue
+	}
+	return [regexp {^##gff-version\s+3(\.|\s|$)} $l]
+    }
+
+    return 0
+}
+
+
+proc LitLignesFeaturesOrdalie {Ll aLrec aLnewFeat} {
+    # format :
+    # FEATURE <FeatName> ?PROPAGATE? ?all|group?
+    # <seq. name>;<coords. syst.>;<start>;<stop>;<color>;<score>;<note>
+    #
+    # Fills Lrec with one record per item :
+    # {line seqname featname csys start stop color score note propagation}
+    # and LnewFeat with the declared features.
+    # Returns 0 if the reading is cancelled.
+    upvar $aLrec Lrec $aLnewFeat LnewFeat
+
     set feat ""
     set pro ""
-    # feature types are added to ListeTypesDeFeatures only
-    # if the file is read up to the end
-    set LnewFeat {}
+    set nl 0
     foreach l $Ll {
+	incr nl
 	regsub -all { +} [string trim $l] " " l
 	if {$l eq "" || [string first "#" $l] == 0} {
 	    continue
@@ -2290,8 +2400,8 @@ proc ReadRawFeatureFile {{file ""}} {
 	    # start a new feature
 	    set Ld [split $l " "]
 	    if {[llength $Ld] != 2 && [llength $Ld] !=4} {
-		FaireLire "Error !\nFeature declaration format is not correct:\n$l\n\n Please see documentation !"
-		return
+		FaireLire "Error !\nFeature declaration format is not correct (line $nl):\n$l\n\n Please see documentation !"
+		return 0
 	    }
 
 	    set feat [lindex $Ld 1]
@@ -2303,9 +2413,9 @@ proc ReadRawFeatureFile {{file ""}} {
 	    if {[llength $Ld] ==4} {
 		set pro [string tolower [lindex $Ld 3]]
 		if {$pro ni {group all} }  {
-		    FaireLire "Error ! Feature propagation target unknown ($pro) while declaring feature:\n$l\n\n Should be \"all\" or \"group\".\nFeature reading cancelled !"
+		    FaireLire "Error ! Feature propagation target unknown ($pro) while declaring feature (line $nl):\n$l\n\n Should be \"all\" or \"group\".\nFeature reading cancelled !"
 
-		    return
+		    return 0
 		}
 	    }
 
@@ -2315,7 +2425,7 @@ proc ReadRawFeatureFile {{file ""}} {
 
 	# now read feature definition
 	if {$feat eq ""} {
-	    FaireLire "Error !\nFeature definition found before any FEATURE declaration :\n$l\nFeature discarded !"
+	    FaireLire "Error !\nFeature definition found before any FEATURE declaration (line $nl):\n$l\nFeature discarded !"
 	    continue
 	}
 	set Lv [split $l "\;"]
@@ -2324,7 +2434,7 @@ proc ReadRawFeatureFile {{file ""}} {
 	    set Lv [list {*}[lrange $Lv 0 5] [join [lrange $Lv 6 end] "\;"]]
 	}
 	if {[llength $Lv] != 7} {
-	    FaireLire "Error !\nFeature specification is of the form:\n<seq. name>;<coords. syst.>;<start>;<stop>;<color>;<score>;<note>"
+	    FaireLire "Error !\nFeature specification (line $nl) is of the form:\n<seq. name>;<coords. syst.>;<start>;<stop>;<color>;<score>;<note>\nFeature discarded !"
 	    continue
 	}
 
@@ -2336,36 +2446,224 @@ proc ReadRawFeatureFile {{file ""}} {
 	set col  [string map {" " ""} $col]
 	set sco  [string map {" " ""} $score]
 
+	lappend Lrec [list $nl $nom $feat $csys $d $f $col $sco $note $pro]
+    }
+
+    return 1
+}
+
+
+proc DecodeGFF3 {s} {
+    # GFF3 escapes : %XX (hexadecimal) is the character XX
+    if {[string first "%" $s] == -1} {
+	return $s
+    }
+    set s [string map [list \\ \\\\ \[ \\\[ \] \\\] \$ \\\$] $s]
+    regsub -all {%([0-9A-Fa-f]{2})} $s {[format %c 0x\1]} s
+
+    return [subst $s]
+}
+
+
+proc EncodeGFF3 {s {col9 0}} {
+    # GFF3 escapes : in all columns %, tab and end of line ;
+    # in column 9 (attributes) also ; = & and ,
+    set Lmap [list % %25 \t %09 \n %0A \r %0D]
+    if {$col9} {
+	lappend Lmap "\;" %3B = %3D & %26 , %2C
+    }
+
+    return [string map $Lmap $s]
+}
+
+
+proc LitLignesFeaturesGFF3 {Ll aLrec aLnewFeat} {
+    # GFF3 : one item per line, 9 columns separated by tabs :
+    # seqid source type start end score strand phase attributes
+    #  - seqid : name of the sequence in the alignment
+    #  - type : feature name
+    #  - source, strand and phase are ignored ; score "." is 0.0
+    #  - attributes, tag=value separated by ';' :
+    #    color=<colour>        mandatory, colour name or #RRGGBB
+    #    csys=local|global     optional, local by default
+    #    propagate=all|group   optional ; all and group can't be
+    #                          used together for one feature
+    #    Note=<text>           optional, the note of the item
+    #    other tags (ID, Name ...) are ignored
+    # Directives (##) and comments (#) are skipped, reading
+    # stops at ##FASTA.
+    # Fills Lrec and LnewFeat as LitLignesFeaturesOrdalie.
+    # Returns 0 if the reading is cancelled.
+    upvar $aLrec Lrec $aLnewFeat LnewFeat
+
+    # propagation of each feature : {all|group line}
+    array set PropFeat {}
+    set nl 0
+    foreach l $Ll {
+	incr nl
+	set l [string trimright $l "\r\n"]
+	if {[string trim $l] eq ""} {
+	    continue
+	}
+	if {[regexp {^##FASTA} $l]} {
+	    break
+	}
+	if {[string index $l 0] eq "#"} {
+	    continue
+	}
+
+	set Lc [split $l "\t"]
+	if {[llength $Lc] != 9} {
+	    FaireLire "Error !\nGFF3 line $nl should have 9 columns separated by tabs, it has [llength $Lc] :\n$l\nFeature discarded !"
+	    continue
+	}
+	lassign $Lc seqid source type d f score strand phase attrs
+	set nom  [DecodeGFF3 [string trim $seqid]]
+	set feat [DecodeGFF3 [string trim $type]]
+	# as in the Ordalie format, feature names have neither
+	# space nor dot
+	set feat [string map {" " "_" "." ","} $feat]
+	if {$feat eq ""} {
+	    FaireLire "Error !\nGFF3 line $nl has no type (feature name) in column 3 :\n$l\nFeature discarded !"
+	    continue
+	}
+	lappend LnewFeat $feat
+	set score [string trim $score]
+	if {$score eq "."} {
+	    set score ""
+	}
+
+	# attributes
+	set col  ""
+	set csys ""
+	set pro  ""
+	set note ""
+	set Ltags {}
+	set bad ""
+	foreach a [split $attrs "\;"] {
+	    set a [string trim $a]
+	    if {$a eq ""} {
+		continue
+	    }
+	    set i [string first "=" $a]
+	    if {$i < 1} {
+		set bad "attribute >$a< is not of the form tag=value"
+		break
+	    }
+	    set tag [string tolower [string trim [string range $a 0 $i-1]]]
+	    set val [string trim [string range $a $i+1 end]]
+	    if {$tag in {color csys propagate note}} {
+		if {$tag in $Ltags} {
+		    set bad "tag $tag is given more than once"
+		    break
+		}
+		lappend Ltags $tag
+	    }
+	    switch -- $tag {
+		color {
+		    set col [string trim [DecodeGFF3 $val]]
+		}
+		csys {
+		    set csys [string tolower [string trim [DecodeGFF3 $val]]]
+		}
+		propagate {
+		    if {[string first "," $val] != -1} {
+			set bad "propagate takes only one value, all or group"
+			break
+		    }
+		    set pro [string tolower [string trim [DecodeGFF3 $val]]]
+		    if {$pro ni {all group}} {
+			set bad "propagate value >$pro< should be all or group"
+			break
+		    }
+		}
+		note {
+		    set note [DecodeGFF3 $val]
+		}
+	    }
+	}
+	if {$bad ne ""} {
+	    FaireLire "Error !\nGFF3 line $nl : $bad\n$l\nFeature discarded !"
+	    continue
+	}
+	if {$col eq ""} {
+	    FaireLire "Error !\nGFF3 line $nl has no color tag in column 9 (mandatory, ex. color=red) :\n$l\nFeature discarded !"
+	    continue
+	}
+	if {$csys eq ""} {
+	    set csys "local"
+	}
+	if {$pro ne ""} {
+	    if {[info exists PropFeat($feat)] && [lindex $PropFeat($feat) 0] ne $pro} {
+		lassign $PropFeat($feat) pro0 nl0
+		FaireLire "Error !\nFeature $feat is propagated to '$pro0' at line $nl0 and to '$pro' at line $nl.\npropagate=all and propagate=group can't be used together for one feature !\nFeature reading cancelled !"
+		return 0
+	    }
+	    set PropFeat($feat) [list $pro $nl]
+	}
+
+	lappend Lrec [list $nl $nom $feat $csys [string trim $d] [string trim $f] $col $score $note $pro]
+    }
+
+    if {$LnewFeat == {}} {
+	FaireLire "No feature found in file !"
+	return 0
+    }
+
+    return 1
+}
+
+
+proc AjouteItemsDeFeatures {file Lrec LnewFeat} {
+    # Checks the records read from a feature file, converts their
+    # coordinates (start at 1, local or global) to alignment
+    # columns (start at 0), propagates them, and adds them to
+    # the features.
+    # Lrec : {line seqname featname csys start stop color score note propagation}
+    global LNOrdali Sequences TabSF ListeTypesDeFeatures EFeat SDG GroupeDeLaSequence
+
+    array set TFtmp {}
+    set Lg {}
+    foreach r $Lrec {
+	lassign $r nl nom feat csys d f col sco note pro
+	set ou "line $nl of [file tail $file]"
+
 	# check if name is present in alignment
 	if {[lsearch $LNOrdali $nom] == -1} {
-	    FaireLire "Sequence named $nom not present in the alignment !\nFeature discarded !"
+	    FaireLire "Sequence named $nom not present in the alignment ($ou) !\nFeature discarded !"
 	    continue
 	}
 
 	# check coords system
 	if {$csys ni {"local" "global"}} {
-	    FaireLire "Error !\nthe suplied coordinate system >$csys< is incorrect !\nCoordinate system should be either 'local' or 'global' !\nFeature is discarded"
+	    FaireLire "Error !\nthe suplied coordinate system >$csys< is incorrect ($ou) !\nCoordinate system should be either 'local' or 'global' !\nFeature is discarded"
 	    continue
 	}
-	
+
+	# colour known by Ordalie : colour name or #RRGGBB
+	if {$col eq "" || [catch {winfo rgb . $col}]} {
+	    FaireLire "Error !\nColour >$col< is not a colour known by Ordalie ($ou) !\nIt should be a colour name or #RRGGBB.\nFeature is discarded"
+	    continue
+	}
+
 	# Check if score is double
 	if {$sco eq ""} {
 	    set sco 0.0
 	}
 	if {! [string is double $sco]} {
-	    FaireLire "Error ! Score should be a real number !\n>$l<\n\nFeature is discarded"
+	    FaireLire "Error ! Score should be a real number ($ou) !\n>$sco<\n\nFeature is discarded"
 	    continue
 	}
 
 	# check if start and stop are valid
 	if {! [string is integer -strict $d] || ! [string is integer -strict $f]} {
-	    FaireLire "Error !\nStart and Stop positions should be integers values !\nFeature discarded"
+	    FaireLire "Error !\nStart and Stop positions should be integers values ($ou) !\nFeature discarded"
 	    continue
 	}
 
 	# PDB residue numbers may be zero or negative (checked below)
 	if {($d < 1 || $f < 1) && ! ($csys eq "local" && $nom in $::ListePDB)} {
-	    FaireLire "Error !\nStart and Stop can't be zero or negative !\nFeature discarded !"
+	    FaireLire "Error !\nStart and Stop can't be zero or negative ($ou) !\nFeature discarded !"
 	    continue
 	}
 
@@ -2384,7 +2682,7 @@ proc ReadRawFeatureFile {{file ""}} {
 		set chn [DonneChainDeAccessPDB $nom]
 		set Lres [$mol _resnumber -chain $chn -polymer]
 		if {$d ni $Lres || $f ni $Lres} {
-		    FaireLire "Error !\nFor PDB sequence $nom, LOCAL coordinates $d or $f are not residue numbers of the structure !\nFeature discarded !"
+		    FaireLire "Error !\nFor PDB sequence $nom, LOCAL coordinates $d or $f are not residue numbers of the structure ($ou) !\nFeature discarded !"
 		    continue
 		}
 		set d [DonnePosSG $nom $d]
@@ -2392,7 +2690,7 @@ proc ReadRawFeatureFile {{file ""}} {
 	    } else {
 		set lgdegap [string length $sdg]
 		if {$d > $lgdegap || $f > $lgdegap} {
-		    FaireLire "Error !\nOne of the coordinates for sequence $nom defined as LOCAL is greater than sequence length !\nFeature discarded !"
+		    FaireLire "Error !\nOne of the coordinates for sequence $nom defined as LOCAL is greater than sequence length ($ou) !\nFeature discarded !"
 		    continue
 		}
 		set d [DonnePosSG $nom [expr {$d-1}]]
@@ -2402,45 +2700,45 @@ proc ReadRawFeatureFile {{file ""}} {
 	    # global coordinates system
 	    set lgt [string length $seq]
 	    if {$d > $lgt || $f > $lgt} {
-		FaireLire "Error !\nIn sequence $nom Start or Stop GLOBAL coordinates are greater than alignment length $lgt !\nFeature discarded !"
+		FaireLire "Error !\nIn sequence $nom Start or Stop GLOBAL coordinates are greater than alignment length $lgt ($ou) !\nFeature discarded !"
 		continue
 	    }
 	    incr d -1
 	    incr f -1
 	}
 
+	set ft [list fstart $d fstop $f fcolor $col fscore $sco fnote $note fcsys $csys]
+	# only the items marked are propagated
 	if {$pro eq "all"} {
-	    lappend Lg [list $nom $feat "GroupeToutLeMonde"]
+	    lappend Lg [list $nom $feat "GroupeToutLeMonde" $ft]
 	} elseif {$pro eq "group"} {
-	    lappend Lg [list $nom $feat [set GroupeDeLaSequence($nom)]]
+	    lappend Lg [list $nom $feat [set GroupeDeLaSequence($nom)] $ft]
 	}
-	lappend TFtmp(${nom},$feat) [list fstart $d fstop $f fcolor $col fscore $sco fnote $note fcsys $csys]
+	lappend TFtmp(${nom},$feat) $ft
     }
 
     # propagate if needed
     if {$Lg ne ""} {
 	set Lg [lsort -unique $Lg]
 	foreach ng $Lg {
-	    lassign $ng nom feat grp
-	    foreach ft [set TFtmp($nom,$feat)] {
-		DecortiqueUneFeature $ft d f col sco note csys0
+	    lassign $ng nom feat grp ft
+	    DecortiqueUneFeature $ft d f col sco note csys0
 
-		foreach s [set SDG($grp)] {
-		    # Check if feature can be propagted in this sequence
-		    if {$s eq $nom} {
-			continue
-		    }
-
-		    # we are in global coords, check in local.
-		    set csys $csys0
-		    if {$csys eq "local"} {
-			if {[string index [set Sequences($s)] $d] eq "." || [string index [set Sequences($s)] $f] eq "."} {
-			    # As one the coordinates match with a gap in the sequence, change the coordinate system from local to gloabl
-			    set csys "global"
-			}
-		    }
-		    lappend TabSF($s,$feat) [list fstart $d fstop $f fcolor $col fscore $sco fnote $note fcsys $csys]
+	    foreach s [set SDG($grp)] {
+		# Check if feature can be propagted in this sequence
+		if {$s eq $nom} {
+		    continue
 		}
+
+		# we are in global coords, check in local.
+		set csys $csys0
+		if {$csys eq "local"} {
+		    if {[string index [set Sequences($s)] $d] eq "." || [string index [set Sequences($s)] $f] eq "."} {
+			# As one the coordinates match with a gap in the sequence, change the coordinate system from local to gloabl
+			set csys "global"
+		    }
+		}
+		lappend TabSF($s,$feat) [list fstart $d fstop $f fcolor $col fscore $sco fnote $note fcsys $csys]
 	    }
 	}
     }
@@ -2468,10 +2766,11 @@ proc ReadRawFeatureFile {{file ""}} {
     if {$nFt || $Lg ne ""} {
 	VueEditee 1
     }
-    if {$feat eq ""} {
+    if {$LnewFeat == {}} {
 	FaireLire "No feature found in file $file !"
 	return
     }
+    set feat [lindex $LnewFeat end]
 
     # update feature in Mode window
     if {[info exists EFeat(FeatCombo)] && [winfo exists $EFeat(FeatCombo)]} {

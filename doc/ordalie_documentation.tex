@@ -446,7 +446,7 @@ A single feature can encompass multiple \textit{items}; for example, a "Domains"
 Features can be integrated into Ordalie through three main channels:
 \begin{enumerate}
     \item \textbf{External software:} Parsing XML output from the Macsims program \citep{soft:macsims}.
-    \item \textbf{Dedicated files:} Using the Ordalie feature file format (see section \ref{chap-featurefile}).
+    \item \textbf{Dedicated files:} Using the Ordalie feature file format (see section \ref{chap-featurefile}) or the GFF3 format (see section \ref{chap-gff3}).
     \item \textbf{Manual curation:} User-defined annotations created via the \textit{Features Editor} tool (see \ref{tool-feateditor}).
 \end{enumerate}
 
@@ -595,8 +595,8 @@ The Search Motif tool allows for rapid identification of specific sequence patte
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\textwidth, keepaspectratio=true]{search.png}
-\caption{The Search Motif tool in action. Detected occurrences are highlighted in red against a high-contrast black background.}
+\includegraphics[width=\textwidth, keepaspectratio=true]{motif-search.png}
+\caption{The Search Motif tool in action. Detected occurrences are highlighted in red against a high-contrast black background. Here the searched motif \texttt{RXEX\{1,3\}GXXX(G,L)} means: search a R followed by a gap then a E followed by 1 or 2 or 3 gaps followed by a G followed by 3 gaps and followed by either a G or a L. It is obvious that this motif is present in a canonical way and in a more degenarated form}
 \end{figure}
 
 \subsubsection{Search Pattern Syntax}
@@ -1416,11 +1416,11 @@ Opens the Sequence Information window. The dropdown menu at the top selects the 
 Changes are checked and recorded when another sequence is selected or when the window is closed (\textbf{Close} button or window close box): the Sequence Name must be unique and without spaces, the E.C. number must be made of 4 fields (e.g.\ 6.1.1.12 or 6.1.-.-), and the Taxa Id must be an integer; otherwise a warning is displayed and the field is not changed. The names displayed in the main window and the life domain colours (main window and trees) are updated, and the changes are saved with the instance in ORD files.
 
 \subsubsection{Add Feature from File}
-Opens a file dialog to import a feature file. Once loaded, these features are immediately available within Ordalie. The supported feature file format is described in Appendix \ref{chap-featurefile}.
+Opens a file dialog to import a feature file. Once loaded, these features are immediately available within Ordalie. Two formats are supported, recognized automatically: the Ordalie feature file format (Appendix \ref{chap-featurefile}) and GFF3 (Appendix \ref{chap-gff3}), whose first line is \texttt{\#\#gff-version 3}.
 
 \subsubsection{Export Features to File}
 
-This function allows exporting features associated with a selected set of sequences into a feature file (see \ref{chap-featurefile}).
+This function allows exporting features associated with a selected set of sequences into a feature file, in the Ordalie format (see \ref{chap-featurefile}) or in GFF3 (see \ref{chap-gff3}), chosen in the \textit{File format} buttons, which also set the file extension (\texttt{.feat} or \texttt{.gff3}).
 
 \begin{figure}[htbp]
 \centering
@@ -1745,10 +1745,44 @@ Rules:
   \item Each item has exactly 7 fields separated by semicolons. Spaces are ignored except in the note.
   \item The sequence name must be the name used in the alignment.
   \item The coordinate system is \texttt{local} (positions in the sequence without gaps; PDB residue numbers for PDB sequences) or \texttt{global} (alignment columns), case-insensitive. Positions start at 1.
-  \item The colour is a colour name or a \texttt{\#RRGGBB} value. An empty score is set to 0.0.
-  \item Incorrect lines are reported and discarded. Items already present are not duplicated.
+  \item The colour is a colour name or a \texttt{\#RRGGBB} value; an unknown colour is reported and the item discarded. An empty score is set to 0.0.
+  \item Incorrect lines are reported (with their line number) and discarded. Items already present are not duplicated.
 \end{itemize}
 To add items to an existing feature, the feature name must be exactly identical to the one already present in the alignment, as feature names are case-sensitive.
+
+\subsection{The GFF3 Feature Format}
+\label{chap-gff3}
+Features can also be imported and exported in GFF3, the Generic Feature Format version 3 (also provided by UniProt for proteins). A GFF3 file starts with the line \texttt{\#\#gff-version 3}; each item is a line of 9 columns separated by tabulations:
+
+\begin{verbatim}
+##gff-version 3
+Q65P3D  Ordalie  MyFeat  23   57   0.0  .  .  color=red;Note=first item
+Q65P3D  Ordalie  MyFeat  212  345  0.0  .  .  color=#0000FF;csys=global;propagate=group
+P12345  Ordalie  STRUCT  10   40   1.5  .  .  color=green;Note=helix%3B N-term
+\end{verbatim}
+
+Columns:
+\begin{enumerate}
+  \item \textbf{seqid}: the sequence name used in the alignment.
+  \item \textbf{source}: ignored (\texttt{Ordalie} on export).
+  \item \textbf{type}: the feature name. Spaces are replaced by \texttt{\_} and dots by commas, as feature names have neither.
+  \item \textbf{start}, 5. \textbf{end}: positions starting at 1, in the coordinate system given by \texttt{csys}.
+  \setcounter{enumi}{5}
+  \item \textbf{score}: a real number; \texttt{.} means 0.0.
+  \item \textbf{strand}, 8. \textbf{phase}: ignored (\texttt{.} on export).
+  \setcounter{enumi}{8}
+  \item \textbf{attributes}: \texttt{tag=value} pairs separated by semicolons:
+  \begin{itemize}
+    \item \texttt{color} (mandatory): a colour known by Ordalie, colour name or \texttt{\#RRGGBB};
+    \item \texttt{csys} (optional): \texttt{local} (default; position in the sequence without gaps, PDB residue numbers for PDB sequences) or \texttt{global} (alignment columns);
+    \item \texttt{propagate} (optional): \texttt{all} or \texttt{group}, the item is copied to all sequences of the alignment, or of the group of its sequence. Only the lines carrying this tag are propagated. A feature can't have both \texttt{propagate=all} and \texttt{propagate=group} lines: the import is then cancelled;
+    \item \texttt{Note} (optional): the note of the item;
+    \item other tags (\texttt{ID}, \texttt{Name}, \ldots) are ignored.
+  \end{itemize}
+\end{enumerate}
+Special characters are escaped as in GFF3: \texttt{\%3B} for \texttt{;}, \texttt{\%3D} for \texttt{=}, \texttt{\%26} for \texttt{\&}, \texttt{\%2C} for a comma, \texttt{\%25} for \texttt{\%}, \texttt{\%09} for a tabulation. Comment lines (\texttt{\#}) and directives (\texttt{\#\#}) are skipped, and reading stops at \texttt{\#\#FASTA}. Incorrect lines are reported with their line number and discarded.
+
+On export, \texttt{color} and \texttt{csys} are always written. A \texttt{local} item starting or ending on a gap, or on a PDB residue number below 1 or with an insertion code, is written in \texttt{global} coordinates.
 
 \subsection{The superposition algorithm}
 \label{app-superposition}
