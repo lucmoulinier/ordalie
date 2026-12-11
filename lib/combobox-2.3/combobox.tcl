@@ -550,9 +550,20 @@ proc ::combobox::Build {w args } {
 #	    [list ::combobox::EntryTrace $w]
 	
     # do some window management foo on the dropdown window
-    wm overrideredirect $widgets(dropdown) 1
-    wm transient        $widgets(dropdown) [winfo toplevel $w]
-    wm group            $widgets(dropdown) [winfo parent $w]
+    # On Aqua, [wm transient] does the wrong thing: deiconifying a
+    # toplevel also shows all its transient windows, so every dropdown
+    # popped up, unposted, whenever the toplevel holding the combobox
+    # was shown again (wm withdraw + wm deiconify). Do as ttk::combobox
+    # does (see tk/library/ttk/combobox.tcl, NOTE-WM-TRANSIENT): a "help"
+    # window that does not activate, raised with -topmost when posted.
+    if {[tk windowingsystem] eq "aqua"} {
+	::tk::unsupported::MacWindowStyle style $widgets(dropdown) \
+		help {noActivates hideOnSuspend}
+    } else {
+	wm overrideredirect $widgets(dropdown) 1
+	wm transient        $widgets(dropdown) [winfo toplevel $w]
+	wm group            $widgets(dropdown) [winfo parent $w]
+    }
     wm resizable        $widgets(dropdown) 0 0
     wm withdraw         $widgets(dropdown)
     
@@ -1335,6 +1346,9 @@ proc ::combobox::WidgetProc {w command args} {
 	    # ok, tweak the visual appearance of things and 
 	    # make the list pop up
 	    $widgets(button) configure -relief sunken
+	    if {[tk windowingsystem] eq "aqua"} {
+		wm attributes $widgets(dropdown) -topmost 1
+	    }
 	    wm deiconify $widgets(dropdown) 
 	    update idletasks
 	    raise $widgets(dropdown) 
