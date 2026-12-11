@@ -498,17 +498,29 @@ proc CreeVue {} {
     # WARNING !
     # Groups serve to define LNOrdali variable
     unset -nocomplain SDG
+    # all the clusters of the instance in one query (it was three per
+    # cluster) ; a cluster without sequence gives one row with an
+    # empty seqname
     foreach ng $LNDG {
-	set ix [IndexDuCluster $ng]
-	#set Ls [LesAccessDuCluster $ix]
-	set Ls [LesSeqnamesDuCluster $ix]
-
 	if {$ng eq "all"} {
 	    set ng GroupeToutLeMonde
 	}
-	set SDG($ng) $Ls
+	set SDG($ng) {}
+    }
+    $db eval {select c.name as ng, c.label as label, sa.seqname as sqn
+	from cluster as c
+	join clustering as g on c.pk_clustering=g.pk_clustering
+	left join ln_seqali_cluster as lsc on lsc.pk_cluster=c.pk_cluster
+	left join seqali as sa on sa.pk_seqali=lsc.pk_seqali
+	where g.pk_snap=$pkm
+	order by c.pk_cluster, lsc.pos} {
+	if {$ng eq "all"} {
+	    set ng GroupeToutLeMonde
+	}
+	if {$sqn ne ""} {
+	    lappend SDG($ng) $sqn
+	}
 	# name given by "Clusters Names"
-	set label [$db onecolumn {select label from cluster where pk_cluster=$ix}]
 	if {$label ne ""} {
 	    set SDG(Equiv,$ng) $label
 	}
@@ -526,13 +538,49 @@ proc CreeVue {} {
     set ::ZoneClusterisation [lindex [ClusteringDuMac zone] 0]
     
     # Mise a jour tableau Sequences
+    # The sequences are kept, as read in the db, by pk_seqali
+    # (CacheSeqali) : changing of instance (MiseAJourMac sets
+    # CreeVueGardeSeqs), only the versions not in the instance
+    # displayed before are read (the 250 MB of an alignment of
+    # 5000 x 50000 were read at each change). VueEditee 1 empties it.
     unset -nocomplain Sequences
-    set Ls [LesSequencesDuMac]
-    set Ln [LesSeqnamesDuMac]
-    set NombreDeSequences [llength $Ln]
-    foreach n $Ln s $Ls {
-	set Sequences($n) $s
+    set Ln {}
+    set Lpk {}
+    foreach {n pk} [$db eval {select sa.seqname, sa.pk_seqali from seqali as sa, ln_snapshot_seqali as lms where lms.pk_snap=$pkm and lms.pk_seqali=sa.pk_seqali order by lms.pos}] {
+	lappend Ln $n
+	lappend Lpk $pk
     }
+    if {! ([info exists ::CreeVueGardeSeqs] && $::CreeVueGardeSeqs)} {
+	array unset ::CacheSeqali
+    }
+    set Lmanque {}
+    foreach pk $Lpk {
+	if {! [info exists ::CacheSeqali($pk)]} {
+	    lappend Lmanque $pk
+	}
+    }
+    if {[llength $Lmanque]} {
+	foreach {pk s} [$db eval "select pk_seqali, seq from seqali where pk_seqali in ([join $Lmanque ,])"] {
+	    set ::CacheSeqali($pk) $s
+	    set Lu($pk) 1
+	}
+    }
+    set NombreDeSequences [llength $Ln]
+    # sequences of a version not displayed before : their length is
+    # computed below
+    set LnNouveaux {}
+    foreach n $Ln pk $Lpk {
+	set s [set ::CacheSeqali($pk)]
+	set Sequences($n) $s
+	set Garde($pk) $s
+	if {[info exists Lu($pk)] || ! [info exists ::TDesLength($n)]} {
+	    lappend LnNouveaux $n
+	}
+    }
+    # only the sequences of this instance stay in the cache
+    array unset ::CacheSeqali
+    array set ::CacheSeqali [array get Garde]
+    unset -nocomplain Garde Lu
 
     MetAJourNomsEtSeqs
     MetAJourListePDB
@@ -541,7 +589,7 @@ proc CreeVue {} {
     # (computed at opening for the instance displayed then, and when
     # sequences are added) : needed by Sequence Information
     TraiteAABizarres
-    CalculeLength
+    CalculeLength $LnNouveaux
     CalculeComposition
     CalculePI
     CalculeMolecularWeight
@@ -837,6 +885,11 @@ return $Na
 proc VueEditee {{edt ""}} {
     if {$edt eq ""} {return $::VueEditee}
     set ::VueEditee $edt
+    # the sequences in memory may no longer be those of the db :
+    # CreeVue reads them all again (CacheSeqali)
+    if {$edt} {
+	array unset ::CacheSeqali
+    }
 
     return
 }

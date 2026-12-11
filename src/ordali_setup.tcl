@@ -119,6 +119,9 @@ proc ValsDesDefauts {} {
     set Defauts(dispmode)            "ordali"
     set Defauts(Devlpt)              0
     set Defauts(FirstPass)           1
+    # above this number of sequences, identity percentages are
+    # computed only on demand, after a warning
+    set Defauts(SeuilPCI)            500
     set Defauts(MacsimDone)          0
     set Defauts(IxMacCourant) -1
     set Defauts(NmMacCourant) ""

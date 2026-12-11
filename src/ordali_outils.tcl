@@ -464,6 +464,7 @@ proc WriteDistanceTable {f {aT ""}} {
     if {$aT ne ""} {
 	upvar $aT T
     } else {
+	if {! [AssureLesPCI]} {return}
 	array set T [array get ::TDesPCI]
     }
 
@@ -509,7 +510,8 @@ proc LogPCI {{what "global"} {OnlyStats 0}} {
     global LTPCI TPCI ListePDB LNDG SDG
 
     if {! [info exists LTPCI]} {
-	puts "Error in LogPCI ! pas de LTPCI !"
+	# not computed : large alignment, computed on demand
+	LogPCINonCalcules
 	return
     }
 
@@ -656,6 +658,123 @@ proc CalculeLesPCIDuMac {} {
     array set TDesPCI $LTPCI
 
     return $LTPCI
+}
+
+
+# Identity percentages (PCI) of the whole alignment are computed
+# on demand : at load time only up to Defauts(SeuilPCI) sequences
+# (fewer beyond 2000 columns, PCIAutomatiques),
+# beyond that when a tool needs them (AssureLesPCI), after a
+# warning.
+
+proc NombreDeSeqsPCI {} {
+    set n 0
+    foreach nm $::LNOrdali {
+	if {[string trim $nm] ne ""} {incr n}
+    }
+    return $n
+}
+
+
+proc SeuilPCI {} {
+    if {[info exists ::Defauts(SeuilPCI)] && [string is integer -strict $::Defauts(SeuilPCI)]} {
+	return $::Defauts(SeuilPCI)
+    }
+    return 500
+}
+
+
+proc LongueurAlignementPCI {} {
+    # number of columns of the alignment displayed
+    foreach s $::LSOrdali {
+	if {[set l [string length $s]] > 0} {
+	    return $l
+	}
+    }
+    return 0
+}
+
+
+proc PCIAutomatiques {nseq} {
+    # 1 if the PCI of nseq sequences are computed without asking.
+    # Their cost grows as nseq x nseq x length : SeuilPCI sequences
+    # for alignments of up to 2000 columns, fewer beyond (500
+    # sequences of 50000 columns took 26 s)
+    set S [SeuilPCI]
+    set Lref 2000
+    set L [expr {max([LongueurAlignementPCI], $Lref)}]
+    return [expr {$nseq <= $S && double($nseq)*$nseq*$L <= double($S)*$S*$Lref}]
+}
+
+
+proc InvalideLesPCI {} {
+    global LTPCI TDesPCI TPCI PLesNoms PLesSeqs PLesLong
+
+    unset -nocomplain LTPCI TDesPCI TPCI PLesNoms PLesSeqs PLesLong
+
+    return
+}
+
+
+proc PCIDisponibles {} {
+    return [info exists ::LTPCI]
+}
+
+
+proc ConfirmeCalculPCI {nseq} {
+    # 1 : go ahead, 0 : the user declined
+    if {[PCIAutomatiques $nseq] || ! [ModeI]} {
+	return 1
+    }
+    return [OuiOuNon "Warning !\nComputing identity percentages for $nseq sequences may take some time.\nDo you want to launch the calculation ?" 0]
+}
+
+
+proc CalculeLesPCIAvecAttente {} {
+    FaireAttendre "Please wait ...\nComputing sequence identity pairs ..."
+    set err [catch {CalculeLesPCIDuMac} res opts]
+    FaireLaSuite
+    if {$err} {
+	return -options $opts $res
+    }
+    return $res
+}
+
+
+proc AssureLesPCI {{Demande 1}} {
+    # makes sure the PCI of the alignment are computed.
+    # returns 0 if the user declined the calculation
+    if {[PCIDisponibles]} {
+	return 1
+    }
+    set nseq [NombreDeSeqsPCI]
+    if {$Demande && ! [ConfirmeCalculPCI $nseq]} {
+	return 0
+    }
+    CalculeLesPCIAvecAttente
+
+    return 1
+}
+
+
+proc MetAJourLesPCI {} {
+    # the alignment changed : PCI recomputed if it is small,
+    # left to be computed on demand otherwise.
+    # returns 1 if they were computed
+    InvalideLesPCI
+    if {[PCIAutomatiques [NombreDeSeqsPCI]]} {
+	CalculeLesPCIDuMac
+	return 1
+    }
+    return 0
+}
+
+
+proc LogPCINonCalcules {} {
+    AuLog @text "Identity percentages not computed ([NombreDeSeqsPCI] sequences) : they will be computed when needed."
+    AuLog @text ""
+
+    return
 }
 
 
@@ -3780,6 +3899,11 @@ proc IdentityProfileGUI {} {
 
 proc LanceIdentityProfile {} {
     global LNDG SDG LNOrdali ListeDesPiliersDuGroupe ScoreMeth ListeTypesDeFeatures TabSF LongueurTotale Sequences PrI
+
+    # identity percentages in each window : long for many sequences
+    if {! [ConfirmeCalculPCI [NombreDeSeqsPCI]]} {
+	return
+    }
 
     FaireAttendre "Please wait ...\nComputing Identity Profiles ..."
 

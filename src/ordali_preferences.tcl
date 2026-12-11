@@ -524,9 +524,35 @@ proc EnvoiePrfSequences {} {
     grid $pcl.bbac -row 1 -column 2 -sticky ew
     grid $pcl.bvir -row 1 -column 3 -sticky ew
 
+    # identity percentages computed at load time up to this
+    # number of sequences (fewer beyond 2000 columns,
+    # PCIAutomatiques), on demand beyond (SeuilPCI)
+    set pci "$root.fpci"
+    frame $pci
+    label $pci.lpci \
+	-text "Nbr of sequences up to which identity pairs are automatically computed\n(alignments of up to 2000 columns, fewer sequences beyond) :" \
+	-fg blue \
+	-anchor w -justify left
+    entry $pci.epci \
+	-width 6 \
+	-bg white \
+	-textvariable TmpDef(SeuilPCI) \
+	-justify right
+    label $pci.upci \
+	-text " sequences" \
+	-anchor w -justify left
+
+    # the long label spans an empty column 2 that takes its
+    # width : the unit stays next to the entry
+    grid $pci.lpci -row 0 -column 0 -columnspan 3 -sticky w
+    grid $pci.epci -row 1 -column 0 -sticky w -padx {10 1}
+    grid $pci.upci -row 1 -column 1 -sticky w
+    grid columnconfigure $pci 2 -weight 1
+
     grid $pbp -row 0 -column 0 -sticky ew -padx 5 -pady {20 5}
     grid $paj -row 1 -column 0 -sticky ew -padx 5 -pady 10
     grid $pcl -row 2 -column 0 -sticky ew -padx 5 -pady 5
+    grid $pci -row 3 -column 0 -sticky ew -padx 5 -pady 10
 
     return
 }
@@ -1065,7 +1091,7 @@ proc ClesPreferences {page} {
 	    return {SeqFontFaml SeqFontSize SeqFontWght DeltaXScroll DeltaYScroll BackAppli}
 	}
 	"Sequences" {
-	    set Le {RemoveBankPrefix PrefixesBank}
+	    set Le {RemoveBankPrefix PrefixesBank SeuilPCI}
 	    foreach d {Eukaryota Archaea Bacteria Viruses} {
 		lappend Le Fg$d Bg$d
 	    }
@@ -1170,6 +1196,12 @@ proc TerminatePreferences {w what} {
 	    AjusteTaillePrf
 	}
 	"ok" {
+	    set s [string trim $TmpDef(SeuilPCI)]
+	    if {! [string is integer -strict $s] || $s < 0} {
+		FaireLire "Error !\nThe number of sequences up to which identity pairs are automatically computed\nmust be a positive integer (Sequences page)."
+		return
+	    }
+	    set TmpDef(SeuilPCI) [expr {int($s)}]
 	    TracesFontePrf remove
 	    set OldBack $Defauts(BackAppli)
 	    set OldCol  [array get Couleurs]

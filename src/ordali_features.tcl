@@ -1089,8 +1089,11 @@ proc DeleteFeatItem {what pos} {
 	    if {[set tF [lsearch -inline -regexp $Lt $Fptrn]] ne ""} {
 		set tagcol [string range $tF [string length "$Fptrn"] end]
 	    }
-	    if {[set tD [lsearch -inline -regexp $Lt $Dptrn]] ne ""} {
-		set tagnot [string range $tD [string length "$Dptrn"] end]
+	    # note of the item on top : the last one of the notes there
+	    # (formerly the FDisp_<feature>_<note> tags, NotesDesFeaturesA)
+	    set ftnsp [string map {" " ""} $ft]
+	    if {[set tD [lindex [NotesDesFeaturesA $y $x $ft] end]] ne ""} {
+		set tagnot [string range $tD [string length "${ftnsp}_"] end]
 	    }
 
 	    # nothing found, return
@@ -1105,23 +1108,9 @@ proc DeleteFeatItem {what pos} {
 	    DecortiqueUneFeature $e d f col sco not
 	    set notsp [string map [list " " "_"] $not]
 	    if {! ($x <= $f && $x >= $d && $col == $tagcol && $notsp == $tagnot)} {continue}
-
-	    # search for tD tag (display)
-	    foreach {p1 p2} [$NomTextSeq tag ranges $tD] {
-		lassign [split $p1 .] y1 x1
-		lassign [split $p2 .] y2 x2
-		incr x2 -1
-		if {$y1 != $y2 || $x1 != $d || $x2 != $f} {continue}
-		lappend LixFeat $ix
-	    }
-	    # search for tF tag (color)
-	    foreach {p1 p2} [$NomTextSeq tag ranges $tD] {
-		lassign [split $p1 .] y1 x1
-		lassign [split $p2 .] y2 x2
-		incr x2 -1
-		if {$y1 != $y2 || $x1 != $d || $x2 != $f} {continue}
-		lappend LixFeat $ix
-	    }
+	    # displayed items only (the FDisp tag ranges were checked)
+	    if {$::Defauts(RemovePropagated) && [string range $not 0 4] eq "PROP_"} {continue}
+	    lappend LixFeat $ix
 	}
 
 	if {[set LixFeat [lsort -unique -integer -decreasing $LixFeat]] == {} } {

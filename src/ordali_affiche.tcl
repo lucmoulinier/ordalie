@@ -1021,7 +1021,7 @@ proc ComputeAddSeqs {seqType what} {
     } else {
 	set LNOrdali $LNomsAli
 	set LSOrdali $LSeqsAli
-	CalculeLesPCIDuMac
+	MetAJourLesPCI
     }
 
     # Calculs divers
@@ -3529,15 +3529,16 @@ proc CoupleX {args} {
 
 
 proc ChangeFeatAffOrder {pos} {
+    # Double-click where several feature colours lie on top of each
+    # other : the lowest colour goes on top (each click shows the next
+    # one), and the balloon, whose notes follow the order of the
+    # colours (NotesDesFeaturesA), is shown again in the new order.
     set Lt [$::NomTextSeq tag names [$::NomTextSeq index $pos]]
 
-    set LtF [lsearch -all -inline -regexp $Lt "FX_"]
+    set LtF [lsearch -all -inline -regexp $Lt "^FX_"]
     if {[llength $LtF] > 1} {
 	$::NomTextSeq tag raise [lindex $LtF 0]
-    }
-    set LtD [lsearch -all -inline -regexp $Lt "FDisp_"]
-    if {[llength $LtD] > 1} {
-	$::NomTextSeq tag raise [lindex $LtD 0]
+	ShowFeatureDescription $pos
     }
 
     return
@@ -3545,14 +3546,77 @@ proc ChangeFeatAffOrder {pos} {
 
 
 
+proc NotesDesFeaturesA {y x {ftSeul ""} {Ltg "-"}} {
+    # Notes of the feature items displayed at row y, column x, as
+    # "<feature>_<note>" (spaces as "_"), in the order of their colours
+    # there : for each tag FX_<feature>_<colour> at y.x, in display
+    # order (the last one drawn on top, it is the colour seen), the
+    # notes of the items of that feature and colour covering x, sorted,
+    # each note once. So the note of the colour seen is the last one,
+    # and ChangeFeatAffOrder, raising a colour, moves its notes too.
+    # Only the items AppliqueFeature displays (PROP_ notes left out
+    # with RemovePropagated). ftSeul : only that feature. Ltg : the tags
+    # at y.x when the caller has them ("tag names y.x" goes through
+    # every tag of the widget : 50 ms for 99000 tags).
+    global TabSF LNOrdali Defauts ListeTypesDeFeatures
+
+    set nom [lindex $LNOrdali $y-1]
+    if {[string trim $nom] eq ""} {
+	return {}
+    }
+    if {$Ltg eq "-"} {
+	set Ltg [$::NomTextSeq tag names $y.$x]
+    }
+    set Lres {}
+    array set Vu {}
+    foreach t $Ltg {
+	# FX_<feature without spaces>_<colour>, no "_" in a colour
+	if {! [regexp {^FX_(.+)_([^_]*)$} $t -> ftnsp couleur]} {
+	    continue
+	}
+	if {! [info exists Feat($ftnsp)]} {
+	    set Feat($ftnsp) ""
+	    foreach f $ListeTypesDeFeatures {
+		if {[string map {" " ""} $f] eq $ftnsp} {
+		    set Feat($ftnsp) $f
+		    break
+		}
+	    }
+	}
+	set ft $Feat($ftnsp)
+	if {$ft eq "" || ($ftSeul ne "" && $ft ne $ftSeul) || ! [info exists TabSF($nom,$ft)]} {
+	    continue
+	}
+	set Ln {}
+	foreach feat $TabSF($nom,$ft) {
+	    DecortiqueUneFeature $feat dg fg col sco note csys
+	    if {$col ne $couleur || $note eq "" || $x < $dg || $x > $fg} {
+		continue
+	    }
+	    if {$Defauts(RemovePropagated) && [string range $note 0 4] eq "PROP_"} {
+		continue
+	    }
+	    lappend Ln "${ftnsp}_[string map {" " "_"} $note]"
+	}
+	foreach n [lsort -unique $Ln] {
+	    if {! [info exists Vu($n)]} {
+		set Vu($n) 1
+		lappend Lres $n
+	    }
+	}
+    }
+
+    return $Lres
+}
+
+
 proc ShowFeatureDescription {pxy {show 1}} {
     set note ""
     if {$show} {
 	set Ltg [$::NomTextSeq tag names $pxy]
-	set Lf [lsearch -all -inline -glob $Ltg "FDisp_*"]
-	foreach f $Lf {
-	    lappend note [string range $f [string first "_" $f]+1 end]
-	}
+	# notes of the feature items displayed there, read in TabSF
+	lassign [split [$::NomTextSeq index $pxy] .] y x
+	set note [NotesDesFeaturesA $y $x "" $Ltg]
 	# annotations of the snapshot
 	foreach f [lsearch -all -inline -glob $Ltg "Anno_*"] {
 	    set pk [string range $f 5 end]
@@ -6435,11 +6499,11 @@ proc AppliqueFeature {ft} {
 	set Ltags [$NomTextSeq tag names]
 	set ToDelete [lsearch -all -inline -regexp $Ltags {^(FX\_|FDisp\_)}]
 	
+	# all in one command : biotext rebuilds its tag table at each
+	# "tag delete" (65000 feature tags deleted one by one took hours
+	# and, before the fix of biotext, all the memory)
 	if {$ToDelete != {}} {
-	    foreach ft $ToDelete {
-		#$NomTextSeq tag remove $ft
-		$NomTextSeq tag delete $ft
-	    }
+	    $NomTextSeq tag delete {*}$ToDelete
 	}
 	
 	if {! [InSeqlabMode]} {
@@ -6462,10 +6526,8 @@ proc AppliqueFeature {ft} {
     set Lt [$NomTextSeq tag names]
     set LaFeat [lsearch -regexp -all -inline $Lt "_${ftnsp}_"]
     if {$LaFeat ne ""} {
-	foreach remft $LaFeat {
-	    #$NomTextSeq tag remove $remft
-	    $NomTextSeq tag delete $remft
-	}
+	# all in one command (see above)
+	$NomTextSeq tag delete {*}$LaFeat
 	    MetAJourDessinOverview -1 "" $ft 0
 	
 	if {[QuelMode] eq "feature"} {
@@ -6497,12 +6559,22 @@ proc AppliqueFeature {ft} {
 	DessineLesScores $ft
     }
     
+    # The tags already met are looked up in the ToTag array, and the row
+    # of a sequence in Ligne : with 99000 feature items making 65000
+    # tags, the "ni" on the list of the tags (and a lsearch in LNOrdali
+    # per sequence) took 125 s of the 140 s.
     set LFeatUse {}
     array set ToTag {}
-    set ToTag(Ltags) {}
+    set i 0
+    foreach n $LNOrdali {
+	incr i
+	if {! [info exists Ligne($n)]} {
+	    set Ligne($n) $i
+	}
+    }
     foreach key [array names TabSF "*,$ft"] {
 	lassign [split $key ,] nom tmp
-	set i [expr {[lsearch -exact $LNOrdali $nom] + 1}]
+	set i [expr {[info exists Ligne($nom)] ? $Ligne($nom) : 0}]
 	if {$i == 0} {
 	    puts "Erreur ! >$nom< not found in LNOrdali !"
 	    continue
@@ -6520,22 +6592,14 @@ proc AppliqueFeature {ft} {
 	    }
 	    
 	    set LeTag "FX_${ftnsp}_$bgCol"
-	    if {$LeTag ni $ToTag(Ltags)} {
-		lappend ToTag(Ltags) $LeTag
+	    if {! [info exists ToTag($LeTag)]} {
 		lappend LFeatUse [list $LeTag $fgCol $bgCol]
 	    }
 	    lappend ToTag($LeTag) $i.$dg $i.$fg
-	    
-	    if {$note ne ""} {
-		set lanote [string map {" " "_"} $note]
-		set fdispTag "FDisp_${ftnsp}_$lanote"
-		if {$fdispTag ni $ToTag(Ltags)} {
-		    lappend ToTag(Ltags) $fdispTag
-		    lappend LFeatUse [list $fdispTag "black" "yellow"]
-		}
-		
-		lappend ToTag($fdispTag) $i.$dg $i.$fg
-	    }
+	    # (2026-12-10) no more tag FDisp_<feature>_<note> per distinct
+	    # note (65000 tags for 99000 items, never seen : the FX tags
+	    # are drawn over them) : the notes are read in TabSF where the
+	    # mouse is (NotesDesFeaturesA)
 	}
     }
     set LFeatUse [lsort -index 0 -increasing $LFeatUse]
@@ -7012,7 +7076,12 @@ proc NouveauClustering {{quoi ""}} {
 	return
     }
 
-    # Prepare and compute criterions 
+    # identity percentages of many sequences take time
+    if {"% identity" in $LCriteres && ! [ConfirmeCalculPCI [llength $Lnom]]} {
+	return
+    }
+
+    # Prepare and compute criterions
     #
     # Lvals : list to be clustered. Start with ID
     set Lval $Lnom
@@ -7020,7 +7089,9 @@ proc NouveauClustering {{quoi ""}} {
 	set Lv {}
 	switch $type {
 	    "% identity" {
+		FaireAttendre "Please wait ...\nComputing sequence identity pairs ..."
 		CalculeLesPCIGenerique $SAli TPCI
+		FaireLaSuite
 		foreach n1 $Lnom {
 		    set tmp {}
 		    foreach n2 $Lnom {
@@ -8303,7 +8374,12 @@ proc MiseAJourMac {{args ""}} {
 	    set NoFeat 1
 	}
     
-	if {[catch {CreeVue} Msg]} {
+	# CreeVue keeps the sequences already read (CacheSeqali),
+	# except after a reset
+	set ::CreeVueGardeSeqs [expr {! $Reset}]
+	set err [catch {CreeVue} Msg]
+	set ::CreeVueGardeSeqs 0
+	if {$err} {
 	    set Info $::errorInfo
 	    if {$AncIx eq $iMac || $AncIx eq ""} {
 		# nothing to go back to
@@ -8331,11 +8407,12 @@ proc MiseAJourMac {{args ""}} {
 	set LongueurTotale [LongueurMac]
 	#InfosDesPDB
     
-	set LTPCI [CalculeLesPCIDuMac]
+	# PCI computed now only for small alignments (SeuilPCI)
+	set AvecPCI [MetAJourLesPCI]
 	if {$Defauts(FirstPass)} {
 	    LogSeqInfoGlobales
 	    LogLesCompositions
-	    LogPCI all
+	    if {$AvecPCI} {LogPCI all}
 
 	    LesDefauts FirstPass 0
 	}
@@ -8348,8 +8425,14 @@ proc MiseAJourMac {{args ""}} {
     
 	ChangeNomsAff
 	AdjustNamesWidgetWidth
-	AfficheNomsEtSeqs
+	# the default mapping is set on the emptied widget : biotext
+	# "sequences" maps the new sequences, "mapping" maps again all
+	# the rows displayed (250 million cells, 3 s, were mapped twice)
+	if {[ModeI]} {
+	    EffaceWNomsWSeqs
+	}
 	OrdaliDefaultMapping
+	AfficheNomsEtSeqs
 	OrdaliDefaultTags
 	LesDefauts AffSS 0
 	ToggleSecStr

@@ -1186,6 +1186,8 @@ proc tgos {} {
 
 proc ComputeDistanceMatrix {} {
     global LNOrdali TDesPCI
+
+    if {! [AssureLesPCI]} {return {}}
     
     set Ld {}
     foreach n1 $LNOrdali {

@@ -187,8 +187,11 @@ proc EffaceAnnotations {} {
 
     set state [$NomTextSeq cget -state]
     $NomTextSeq configure -state normal
-    foreach t [lsearch -all -inline -glob [$NomTextSeq tag names] "Anno_*"] {
-	$NomTextSeq tag delete $t
+    # all in one command (biotext rebuilds its tag table at each
+    # "tag delete") ; no name would delete all the tags
+    set Lt [lsearch -all -inline -glob [$NomTextSeq tag names] "Anno_*"]
+    if {$Lt ne {}} {
+	$NomTextSeq tag delete {*}$Lt
     }
     $NomTextSeq configure -state $state
     unset -nocomplain AnnoTxt

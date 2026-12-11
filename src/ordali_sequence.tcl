@@ -742,11 +742,22 @@ proc AdjusteLongueurSequences {LSeqsAli LSAddSeq} {
 
 
 proc DonneMemeLongueurListe {Liste {typeChar " "}} {
-    set max [PlusLongEltDe $Liste]
+    # only the elements shorter than the longest one are padded, the
+    # others are kept as they are : an alignment (all of the same
+    # length) is returned without being copied (5000 x 50000, 250 MB,
+    # were copied at each display)
+    set Ll [lmap n $Liste {string length $n}]
+    set max [tcl::mathfunc::max -1 {*}$Ll]
+    if {[tcl::mathfunc::min $max {*}$Ll] == $max} {
+	return $Liste
+    }
 
     set Lnew {}
-    foreach n $Liste {
-	set l [string length $n]
+    foreach n $Liste l $Ll {
+	if {$l == $max} {
+	    lappend Lnew $n
+	    continue
+	}
 	if {$typeChar eq "choose"} {
 	    if {[string first "." $n] > -1} {
 		set char "."
@@ -760,8 +771,7 @@ proc DonneMemeLongueurListe {Liste {typeChar " "}} {
 	    set char $typeChar
 	}
 
-	set new "$n[string repeat $char [expr {$max - $l}]]"
-	lappend Lnew $new
+	lappend Lnew "$n[string repeat $char [expr {$max - $l}]]"
     }
 
     return $Lnew
@@ -2595,10 +2605,16 @@ proc DonnePIDe {n {s ""}} {
 }
 
 
-proc CalculeLength {} {
+proc CalculeLength {args} {
+    # length without gaps of all the sequences, or of the names given
+    # (CreeVue : only the sequences not displayed before)
     global Sequences TDesLength
-    
-    foreach k [array names Sequences] {
+    if {[llength $args]} {
+	set Lnoms [lindex $args 0]
+    } else {
+	set Lnoms [array names Sequences]
+    }
+    foreach k $Lnoms {
 	set s [string map {"." "" - "" ~ ""} $Sequences($k)]
 	set TDesLength($k) [string length $s]
     }
@@ -3422,6 +3438,8 @@ proc CalculeLesPoidsDesSeqs_mean {{normalise 1}} {
     # wi = 1/(N-1) sum_i!=j d(si,sj)
     # moyenne des distance de seq j aux autres
     global LPCI TDesPCI LNOrdali
+
+    if {! [AssureLesPCI]} {return {}}
 
     set Lwgt {}
     set nSeqs 0

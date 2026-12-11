@@ -400,6 +400,11 @@ proc CalculeUnArbre {} {
 	return
     }
 
+    # the distances are identity percentages : long for many sequences
+    if {! [ConfirmeCalculPCI [NombreDeSeqsPCI]]} {
+	return
+    }
+
     FaireAttendre "Please wait ...\nComputing distance matrix and phylogenetic tree ..."
 
     AlignementDesSelections $ZoneTree SAli

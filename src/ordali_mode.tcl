@@ -130,6 +130,11 @@ proc ChangeMode {{mode ""}} {
 		set CurrentMode $OldCurrentMode
 		return
 	    }
+	    # PCI of large alignments are computed on demand
+	    if {! [AssureLesPCI]} {
+		set CurrentMode $OldCurrentMode
+		return
+	    }
 	    QuelMode "donnepci"
 	    DetruitBoutonsOrdali
 	    AfficheModePCI

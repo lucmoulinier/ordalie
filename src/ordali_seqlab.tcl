@@ -1285,7 +1285,7 @@ proc RetourFenetreOrdali {w opt {bdis ""}} {
 	}
 	
 	if {$ChClu || $ChSeq} {
-	    CalculeLesPCIDuMac
+	    MetAJourLesPCI
 	    LogPCI
 	}
     }
