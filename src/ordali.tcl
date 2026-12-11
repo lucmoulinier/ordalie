@@ -62,6 +62,11 @@ if {! $InStarPack} {
     # in startpack
     set OrdLibDir [file join $OrdaliDir lib]
 }
+# ORDLIBDIR overrides the library directory, e.g. to run the Tcl sources on
+# macOS with the libraries of an installed Ordalie (/Users/luc/ordalie/lib)
+if {! $InStarPack && [info exists env(ORDLIBDIR)]} {
+    set OrdLibDir $env(ORDLIBDIR)
+}
 set OrdEtcDir [file join $OrdaliDir etc]
 set OrdSrcDir [file join $OrdaliDir src]
 
