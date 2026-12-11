@@ -45,6 +45,7 @@ Thumbs.db
 !/src/LesProcsDeGscope.tcl
 !/src/ordali_StrucObj.tcl
 !/src/ordali_admin.tcl
+!/src/ordali_bouton.tcl
 !/src/ordali_affiche.tcl
 !/src/ordali_aligne.tcl
 !/src/ordali_annotation.tcl

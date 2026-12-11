@@ -3044,6 +3044,10 @@ proc Recall {file} {
 	    "Menubutton" {continue}
 	    "Menu" {$w invoke @$y}
 	    "Button" {$w invoke}
+	    "Label" {
+		# Aqua : buttons are labels (ordali_bouton.tcl)
+		if {[EstUnBoutonAqua $w]} {$w invoke}
+	    }
 	    "Radiobutton" {$w invoke}
 	    "Checkbutton" {$w invoke}
 	}

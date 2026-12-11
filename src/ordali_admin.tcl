@@ -234,6 +234,8 @@ proc LoadTkAndPackages {} {
     package require Tk
     #catch {console show}
     EspionneLoad "Tk       : $::tk_patchLevel"
+    # Aqua : buttons are labels, see ordali_bouton.tcl
+    InstalleBoutonsAqua
     if {[catch {package require tcl3d} Msg]} {
 	if {[string first "instead" $Msg] > -1} {
 	    set vertcl3d [lindex [split [string trim $Msg]] end-2]

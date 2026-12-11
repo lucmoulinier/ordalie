@@ -10,6 +10,7 @@ if {! [info exists OrdaliDejaSource] || ! $OrdaliDejaSource} {
     set ListOfOrdaliFiles [list \
 		    ordali_StrucObj.tcl \
 		    ordali_admin.tcl \
+		    ordali_bouton.tcl \
 		    ordali_affiche.tcl \
 		    ordali_aligne.tcl \
 		ordali_annotation.tcl \
