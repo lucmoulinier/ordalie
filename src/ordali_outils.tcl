@@ -5452,3 +5452,20 @@ proc RandomSequence {len} {
 # cree un log pour chaque job
 # sbatch -a 0-50 script
 
+
+# Sauve, copy of the proc of LesProcsDeGscope.tcl, which it replaces
+# (ordali_outils.tcl is sourced after it). "file attributes -permissions"
+# exists only on Unix : on Windows, the file was written, then the error
+# stopped the caller (View Log in browser, among others).
+proc Sauve {Texte dans Fichier} {
+
+    #biotcl textToFile {text to file}
+    set f [open $Fichier w]
+    if { $Texte != "" } { puts $f $Texte }
+    close $f
+    if {$::tcl_platform(platform) eq "unix" && [file owned $Fichier]} {
+	file attribute $Fichier -permissions 0664
+    }
+    return $Fichier
+
+}
