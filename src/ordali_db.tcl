@@ -2252,7 +2252,9 @@ proc VersionOrdalieDB {} {
 
 
 proc GetTables {{NameStart ""}} {
-    return [$::db eval "select distinct(tbl_name) from sqlite_master where (type = \"table\") and (tbl_name like \"${NameStart}%\")"]
+    # single quotes: SQLite built without double-quoted string literals (macOS) refuses "table"
+    set Motif "${NameStart}%"
+    return [$::db eval {select distinct(tbl_name) from sqlite_master where (type = 'table') and (tbl_name like $Motif)}]
 }
 
 
