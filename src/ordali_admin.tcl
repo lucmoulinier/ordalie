@@ -30,23 +30,80 @@ proc CreateInstaller {} {
 }
 
 
-# Deletes, under dir, the files that must not be shipped :
-# editor backups (*~, #*#), dated copies (*.bak_*) and ttt.log
-proc NettoieCopieLib {dir} {
+# Name patterns of the files that must not be shipped :
+# - "" : anywhere in the distribution, editor backups (*~, #*#, .#*), dated or
+#   old copies (*.bak*, *.orig, *.old, *.sansstubs*) and logs (*.log)
+# - doc : byproducts of the LaTeX -> HTML compilation of the documentation
+proc MotifsNonLivres {{quoi ""}} {
+    if {$quoi eq "doc"} {
+	return [list *.tex *.aux *.bbl *.blg *.out *.toc *.idx *.pl WARNINGS images.pdf]
+    }
+    return [list *~ #*# .#* *.bak *.bak_* *.orig *.old *.sansstubs* *.log]
+}
+
+# Deletes, under dir and recursively, the files whose name matches one of
+# the patterns (default [MotifsNonLivres]). Returns the number of deleted files
+proc NettoieCopieLib {dir {Lmotifs ""}} {
+    if {$Lmotifs eq ""} {
+	set Lmotifs [MotifsNonLivres]
+    }
+    set n 0
     set Lf [concat [glob -nocomplain -directory $dir -types f *] \
 		[glob -nocomplain -directory $dir -types {f hidden} *]]
     foreach f $Lf {
-	set n [file tail $f]
-	if {[string match *~ $n] || [string match *.bak_* $n] \
-		|| [string match *.orig $n] \
-		|| [string match #*# $n] || $n eq "ttt.log"} {
-	    file delete -force $f
+	set nom [file tail $f]
+	foreach m $Lmotifs {
+	    if {[string match $m $nom]} {
+		file delete -force $f
+		incr n
+		break
+	    }
 	}
     }
+    # a link is not followed : what it points to is not part of the copy
     foreach d [glob -nocomplain -directory $dir -types d *] {
-	NettoieCopieLib $d
+	if {[file type $d] ne "link"} {
+	    incr n [NettoieCopieLib $d $Lmotifs]
+	}
     }
-    return
+    return $n
+}
+
+# In dir (the lib/ of a distribution), keeps only the highest version of a
+# package present in several versions (Img2.0.1 and Img2.1.2, tclcurl-7.27.0
+# and TclCurl8.0.4 ...) : package require loads the highest one anyway.
+# The name is compared case-insensitively, without the version and the dash.
+# Also deletes the empty directories. Returns the list of deleted directories
+proc GardeDerniereVersion {dir} {
+    set Lsup {}
+    foreach d [glob -nocomplain -directory $dir -types d *] {
+	set n [file tail $d]
+	# glob -types hidden also gives . and ..
+	set Lh [lmap h [glob -nocomplain -directory $d -types hidden *] {
+	    if {[file tail $h] in {. ..}} continue
+	    set h
+	}]
+	if {[glob -nocomplain -directory $d *] eq {} && $Lh eq {}} {
+	    file delete -force $d
+	    lappend Lsup $n
+	    continue
+	}
+	if {[regexp {^(.*[^-0-9.])-?([0-9]+(\.[0-9]+)*)$} $n -> nom version]} {
+	    lappend Ver([string tolower $nom]) [list $version $n]
+	}
+    }
+    foreach nom [array names Ver] {
+	if {[llength $Ver($nom)] < 2} {
+	    continue
+	}
+	set Lv [lsort -decreasing -command {apply {{a b} {
+	    package vcompare [lindex $a 0] [lindex $b 0]}}} $Ver($nom)]
+	foreach v [lrange $Lv 1 end] {
+	    file delete -force [file join $dir [lindex $v 1]]
+	    lappend Lsup [lindex $v 1]
+	}
+    }
+    return [lsort $Lsup]
 }
 
 proc BuildDistrib {{plat ""}} {
@@ -102,8 +159,11 @@ proc BuildDistrib {{plat ""}} {
     }
     # Now copy pure tcl libraries
     file copy -force {*}[glob [file join .. .. Ressources lib *]] .
-    # editor backups and stray files of the libraries are not shipped
-    NettoieCopieLib .
+    # only the highest version of each package is shipped
+    set Lsup [GardeDerniereVersion .]
+    if {$Lsup ne {}} {
+	puts "older versions and empty dirs not shipped : [join $Lsup]"
+    }
 
     # all done
     cd ..
@@ -124,6 +184,13 @@ proc BuildDistrib {{plat ""}} {
 	file mkdir $odoc
     }
     file copy -force {*}[glob $srcDoc/*] [file join . $odoc]
+    # the PDF version lies beside the HTML directory ; it must be shipped
+    set pdf [file join [file dirname $srcDoc] ${odoc}.pdf]
+    if {! [file exists $pdf]} {
+	puts "ERROR ! $pdf not found, the documentation PDF must be shipped !"
+	exit 1
+    }
+    file copy -force $pdf .
     cd ..
 
     # 4 -- libexec
@@ -139,6 +206,10 @@ proc BuildDistrib {{plat ""}} {
 	file copy -force [file join .. Ressources README.txt] .
     }	
     
+    # editor backups, old copies, logs and LaTeX byproducts are not shipped
+    puts "removed files : [NettoieCopieLib .] (backups, logs), \
+	[NettoieCopieLib doc [MotifsNonLivres doc]] (LaTeX byproducts in doc)"
+
     # 5 -- create executable --
     # first harvest tcl code
     CreeOrdalieTclGlobal
