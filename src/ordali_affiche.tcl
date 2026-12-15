@@ -4934,7 +4934,7 @@ proc FinChoixPDBReference {w quoi} {
     global chxmolref
 
     if {$chxmolref eq "" && $quoi eq "OK"} {
-	faireLire "Warning !\nNo reference structure has been choosen !"
+	FaireLire "Warning !\nNo reference structure has been choosen !"
 	return
 	}
 
@@ -5097,7 +5097,14 @@ proc AfficheZonesSelectionneesCluster {} {
 
     if {! [info exists ZoneClusterisation]} {return}
 
-    AfficheZonesSelectionnees $ZoneClusterisation
+    # "all" : whole alignment (clustering read from a MACSIM xml), it is
+    # not a list of column ranges
+    if {$ZoneClusterisation eq "all"} {
+	set zone [list [list 0 [expr {[LongueurDeLAlignement]-1}]]]
+    } else {
+	set zone $ZoneClusterisation
+    }
+    AfficheZonesSelectionnees $zone
 
     return
 }
@@ -5107,13 +5114,18 @@ proc AfficheZonesSelectionnees {zone} {
     global PositionInitiale
 
     if {$zone == {}} {return}
+    # the zones replace the current selection : SelectLesColonnes adds
+    # them to ZoneSelect (each range was there twice when ZoneSelect
+    # itself is displayed again, and its columns counted twice)
+    DeselectToutesLesColonnes
     foreach z $zone {
 	lassign $z d f
 	set PositionInitiale "1.$d"
 	set fin "1.$f"
 	SelectLesColonnes $fin
     }
-    unset PositionInitiale
+    # not unset : the next "Select All" had no effect (StockPosition)
+    set PositionInitiale "-1.-1"
 
     return
 }
@@ -6115,7 +6127,8 @@ proc RepeintSeqs {} {
 	    AfficheZonesSelectionnees $ZoneSelect
 	}
 	"superpose" {
-	    AfficheZonesSelectionneesSuper
+	    # current selection, not the zones of the last superposition
+	    AfficheZonesSelectionnees $ZoneSelect
 	}
 	default {}
     }

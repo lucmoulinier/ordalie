@@ -474,7 +474,8 @@ proc SelectLesColonnes {pos2} {
 proc DeselectToutesLesColonnes {} {
     global ZoneSelect NomTextSeq
 
-    unset -nocomplain ZoneSelect
+    # empty, not unset : NouveauClustering reads it ("Clear" then "Compute")
+    set ZoneSelect {}
 
     # biotext complains about unknown tags
     foreach t {Marque slct} {
