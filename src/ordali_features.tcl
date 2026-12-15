@@ -114,7 +114,7 @@ proc RetourEditFeatures {what} {
     if {$ListeTypesDeFeatures != {} && $CurrentMode eq "ordali"} {
 	set CurrentMode "feature"
     }
-    ChangeMode $CurrentMode
+    ChangeMode $CurrentMode 1
 
     return
 }

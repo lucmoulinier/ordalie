@@ -533,7 +533,7 @@ proc QuitAnnotation {what} {
 	unset -nocomplain Anno
     }
 
-    ChangeMode $::CurrentMode
+    ChangeMode $::CurrentMode 1
 
     return
 }

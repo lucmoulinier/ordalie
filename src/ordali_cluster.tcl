@@ -423,7 +423,7 @@ proc GroupesZones {aL aT quoi {NbGr -1}} {
 
     catch {unset NomsGrp}
     catch {unset LesNomsSeqGrp}
-    set ZoneClusterisation $ZoneSelect
+    set ZoneClusterisation [FusionneZones $ZoneSelect]
 
     set LReste [AlignementDesSelections $ZoneClusterisation SAli]
 

@@ -394,7 +394,7 @@ proc CalculeUnArbre {} {
     if {! [info exists ZoneSelect]} {
 	set ZoneSelect {}
     }
-    set ZoneTree $ZoneSelect
+    set ZoneTree [FusionneZones $ZoneSelect]
     if {$ZoneTree == {}} {
 	FaireLire "No residue range selected ..."
 	return
@@ -409,7 +409,6 @@ proc CalculeUnArbre {} {
 
     AlignementDesSelections $ZoneTree SAli
 
-    set ZoneTree $ZoneSelect
     set NewAli {}
     set LNoms {}
     set LSeqs {}

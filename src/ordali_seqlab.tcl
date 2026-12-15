@@ -882,6 +882,9 @@ proc EmulationSeqLab {} {
     set LNSeqlab $LNOrdali
     set LSSeqlab [lmap s $LSOrdali {split $s ""}]
     array set ListeSeqsGroupees {}
+    # restored by Cancel : cut, paste and separators change the groups
+    # (MetAJourGroupes) and the "modified" flag during the edition
+    set ::AvantSeqlab [list $::LNDG [array get ::SDG] [array get ::GroupeDeLaSequence] [VueEditee] $::NomSeqSel]
     set LockSeqs $Defauts(LockSeqs)
     
     $NomTextSeq configure -state normal
@@ -1288,7 +1291,15 @@ proc RetourFenetreOrdali {w opt {bdis ""}} {
 	    MetAJourLesPCI
 	    LogPCI
 	}
+    } else {
+	# Cancel : groups (with the names of the clusters), "modified"
+	# flag and selected names as they were
+	unset -nocomplain ::SDG ::GroupeDeLaSequence
+	lassign $::AvantSeqlab ::LNDG Lsdg Lgds ::VueEditee ::NomSeqSel
+	array set ::SDG $Lsdg
+	array set ::GroupeDeLaSequence $Lgds
     }
+    unset -nocomplain ::AvantSeqlab
     unset -nocomplain ListeSeqsGroupees
     
     FaireLaSuite
@@ -1298,15 +1309,19 @@ proc RetourFenetreOrdali {w opt {bdis ""}} {
     $NomTextSeq map off
     BindModeNormal
     BindMenuItems
+    # bound by BindModeSeqlab
+    bind all <Control-Key-t> {}
     
     # Returning from seqlab mode
-    ChangeMode $CurrentMode
+    ChangeMode $CurrentMode 1
     InSeqlabMode 0
 
     ChangeNomsAff $Defauts(NomsAffiches)
     AfficheNomsEtSeqs
     RepeintNomsEtSeqs
-    MetAJourGroupes    
+    if {$opt ne "dismiss"} {
+	MetAJourGroupes
+    }
 
     return
 }

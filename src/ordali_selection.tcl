@@ -535,6 +535,24 @@ proc StockPosition {{w ""} {pos ""}} {
 }
 
 
+proc FusionneZones {zones} {
+    # merge the ranges which overlap or touch each other, so that no
+    # column is counted twice
+    set Lz {}
+    foreach z [lsort -integer -index 0 $zones] {
+	lassign $z x1 x2
+	lassign [lindex $Lz end] p1 p2
+	if {$Lz ne {} && $x1 <= $p2+1} {
+	    lset Lz end [list $p1 [expr {max($p2,$x2)}]]
+	} else {
+	    lappend Lz [list $x1 $x2]
+	}
+    }
+
+    return $Lz
+}
+
+
 proc SelectionneToutesColonnes {} {
     global NomTextSeq
 

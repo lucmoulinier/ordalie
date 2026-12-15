@@ -4074,18 +4074,7 @@ proc ComputeIdentity {} {
     if {! [info exists ZoneSelect]} {
 	set ZoneSelect {}
     }
-    # merge overlapping zones (e.g. Select All + a range) so that
-    # no column is counted twice
-    set ZonePCI {}
-    foreach z [lsort -integer -index 0 $ZoneSelect] {
-	lassign $z x1 x2
-	lassign [lindex $ZonePCI end] p1 p2
-	if {$ZonePCI ne {} && $x1 <= $p2+1} {
-	    lset ZonePCI end [list $p1 [expr {max($p2,$x2)}]]
-	} else {
-	    lappend ZonePCI [list $x1 $x2]
-	}
-    }
+    set ZonePCI [FusionneZones $ZoneSelect]
 
     set NSTmp $NomSeqSel
     set NomSeqSel {}
@@ -4546,7 +4535,8 @@ proc FinCherche {} {
 	#$NomTextSeq tag state off
 	$NomTextSeq map on
     }
-    $NomTextSeq tag delete Cherche
+    # no tag if nothing was searched since the sequences were displayed
+    catch {$NomTextSeq tag delete Cherche}
     $NomTextSeq configure -background white -foreground black
 
     unset -nocomplain Chrc
@@ -4563,7 +4553,7 @@ proc FinCherche {} {
 	update
 	AfficheBoutonsSeqLab 1
     } else {
-	ChangeMode $CurrentMode
+	ChangeMode $CurrentMode 1
     }
 
     return
@@ -7070,7 +7060,7 @@ proc NouveauClustering {{quoi ""}} {
     if {$ZoneSelect == {}} {
 	SelectionneToutesColonnes
     }
-    set ZoneClusterisation $ZoneSelect
+    set ZoneClusterisation [FusionneZones $ZoneSelect]
 
     # alignement selections
     set Lvide [AlignementDesSelections $ZoneClusterisation SAli]
@@ -7502,7 +7492,7 @@ proc QuitteModeConservation {w} {
 
     destroy $w
 
-	    ChangeMode $CurrentMode
+	    ChangeMode $CurrentMode 1
 
     return
 }
@@ -7515,7 +7505,7 @@ proc QuitteModeClusters {w} {
     ClearSelections
     destroy $w
 
-    ChangeMode $::CurrentMode
+    ChangeMode $::CurrentMode 1
 
     BindModeNormal
     

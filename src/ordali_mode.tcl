@@ -8,14 +8,20 @@
 #
 
 
-proc ChangeMode {{mode ""}} {
-    global NomFenetreOrdali NomTextSeq NomNomSeq ShowFt ListePDB CurrentMode
+proc ChangeMode {{mode ""} {retour 0}} {
+    # retour 1 : the current mode is left with its Return, Dismiss or
+    # Cancel button, mode is the one to go back to
+    global NomFenetreOrdali NomTextSeq NomNomSeq ShowFt ListePDB CurrentMode PileModes
 
     if {! [ModeI]} {
 	return
     }
     if {[TypeAli] eq "pasdali"} {
 	return
+    }
+    if {$retour && $mode eq "superpose" && (! [info exists ListePDB] || [llength $ListePDB] < 2)} {
+	# structures cut meanwhile : back to the main view
+	set mode [lindex $PileModes 0]
     }
     if {$mode eq "superpose"} {
 	# 0 structure : rien a faire ; 1 seule : on l'affiche,
@@ -40,6 +46,13 @@ proc ChangeMode {{mode ""}} {
     if {[QuelMode] eq $mode} {
 	return
     }
+    # the work of the edition modes is validated or dropped by their
+    # own buttons : another tool opened from them lost it, or made
+    # Cancel keep it
+    if {! $retour && (([QuelMode] in {"annotation" "feateditor"} && $mode ni {"" "ordali" "feature"}) || ([QuelMode] eq "seqlab" && $mode in {"superpose" "feateditor"}))} {
+	FaireLire "Please leave [string totitle [QuelMode]] mode first !"
+	return
+    }
     # no argument : reload the current mode, keeping the mode to go
     # back to (setting it to the current mode broke the Return button)
     set Recharge [expr {$mode eq ""}]
@@ -48,6 +61,12 @@ proc ChangeMode {{mode ""}} {
 	set mode $Prev
     } else {
 	set CurrentMode $Prev
+    }
+    if {$retour} {
+	# CurrentMode : mode to go back to from mode. With the mode just
+	# left, the tests below refused the return, and the window
+	# had no more buttons
+	MetAJourPileModes $Prev $mode 1
     }
     
     if {$mode eq "seqlab"} {
@@ -132,6 +151,10 @@ proc ChangeMode {{mode ""}} {
 	    }
 	    # PCI of large alignments are computed on demand
 	    if {! [AssureLesPCI]} {
+		if {$retour} {
+		    ChangeMode $CurrentMode 1
+		    return
+		}
 		set CurrentMode $OldCurrentMode
 		return
 	    }
@@ -164,7 +187,7 @@ proc ChangeMode {{mode ""}} {
 	}
     }
 
-    if {! $Recharge} {
+    if {! $Recharge && ! $retour} {
 	MetAJourPileModes $Prev $mode
     }
 
@@ -174,12 +197,14 @@ proc ChangeMode {{mode ""}} {
 }
 
 
-proc MetAJourPileModes {prev mode} {
+proc MetAJourPileModes {prev mode {retour 0}} {
     # PileModes : stack of the modes to go back to. A single
     # CurrentMode looped between two tools entered one from the
     # other (Superposition -> Conservation : Return went back to
     # Superposition, whose Return went back to Conservation...).
-    # Going to a mode already in the stack is a return to it.
+    # Going to a mode already in the stack is a return to it, except
+    # the search of the Editor, itself opened from the search : its
+    # Return must go back to the Editor.
     global PileModes CurrentMode
 
     if {! [info exists PileModes]} {
@@ -188,7 +213,7 @@ proc MetAJourPileModes {prev mode} {
     if {$mode in {"ordali" "feature"}} {
 	# main view : nothing to go back to
 	set PileModes {}
-    } elseif {[set i [lsearch -exact $PileModes $mode]] >= 0} {
+    } elseif {($retour || $prev ne "seqlab") && [set i [lsearch -exact $PileModes $mode]] >= 0} {
 	set PileModes [lrange $PileModes 0 $i-1]
     } elseif {$prev ne "autre"} {
 	# "autre" : temporary mode of ChoixNbCluster
@@ -457,7 +482,7 @@ proc AfficheBoutonsAnnotation {} {
 proc RetourModePCI {} {
     DetruitBoutonsOrdali
     BindModeNormal
-    ChangeMode $::CurrentMode
+    ChangeMode $::CurrentMode 1
 
     return
 }
@@ -690,6 +715,8 @@ proc AfficheBoutonsFeateditor {} {
     
     if {[info exists TabSF]} {
 	# TSFori est une sauvegarde !!
+	# (still there if a file was closed in this mode)
+	unset -nocomplain TSFori
 	array set TSFori [array get TabSF]
 	set LTFori $ListeTypesDeFeatures
     } else {
@@ -990,11 +1017,12 @@ proc RetourModeSuperposition {} {
     set ws $w.select
     destroy $ws
 
-    $NomTextSeq tag remove slct
-    $NomTextSeq tag remove Marque
+    # the selection too : it stayed active, not displayed, in the
+    # next mode (the zones used are kept in ZoneSuperposition)
+    DeselectToutesLesColonnes
 
     BindModeNormal
-    ChangeMode $CurrentMode
+    ChangeMode $CurrentMode 1
     
     return
 }
@@ -1007,10 +1035,12 @@ proc RetourDesArbres {} {
     set ws $w.treesel
     destroy $ws
 
-    $NomTextSeq tag remove slct
+    # the selection too : it stayed active, not displayed, in the
+    # next mode (the zones used are kept in ZoneTree)
+    DeselectToutesLesColonnes
 
     BindModeNormal
-    ChangeMode $CurrentMode
+    ChangeMode $CurrentMode 1
 
     return
 }
