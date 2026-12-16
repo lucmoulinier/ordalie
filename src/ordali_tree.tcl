@@ -331,6 +331,32 @@ proc TestRand {l} {
     return
 }
 
+proc BonNbBootstrap {} {
+    # number of replicates typed in the Tree tool. Returns 1 if it is
+    # correct, otherwise the user is told
+    global Defauts
+
+    set n [string trim $Defauts(TreeNBoot)]
+    if {! [regexp {^[1-9][0-9]{0,4}$} $n] || $n > 10000} {
+	FaireLire "Error ! The number of bootstraps must be an integer between 1 and 10000 !"
+	return 0
+    }
+    set Defauts(TreeNBoot) $n
+
+    return 1
+}
+
+
+proc NbBootDeLArbre {AId} {
+    # replicates of this tree, not the number now typed in the Tree tool.
+    # 0 if unknown (tree read from a file)
+    if {[info exists ::Abr($AId,TreeNBoot)] && [string is integer -strict $::Abr($AId,TreeNBoot)]} {
+	return $::Abr($AId,TreeNBoot)
+    }
+    return 0
+}
+
+
 proc BootstrapArbre {AId Lns} {
     global Abr FAPG Defauts TPil NoDeLArbre
 
@@ -438,6 +464,10 @@ proc CalculeUnArbre {} {
     set ZoneTree [FusionneZones $ZoneSelect]
     if {$ZoneTree == {}} {
 	FaireLire "No residue range selected ..."
+	return
+    }
+
+    if {$Defauts(TreeBoot) && ! [BonNbBootstrap]} {
 	return
     }
 
@@ -1633,7 +1663,7 @@ proc AfficheUnArbre {AId {InOrdali 1}} {
     set Abr($AId,ShowBootRad) $w.fb.fa.fboo
     frame $w.fb.fa.fboo
     set Abr($AId,ThresBootPC) [set Defauts(ThresBootPC)]
-    set Abr($AId,ThresBoot) [expr {1.0*$Abr($AId,ThresBootPC)*[set Defauts(TreeNBoot)]/100.}]
+    set Abr($AId,ThresBoot) [expr {1.0*$Abr($AId,ThresBootPC)*[NbBootDeLArbre $AId]/100.}]
     checkbutton $w.fb.fa.fboo.b1 \
 	-text "show boot" \
 	-anchor w -justify left \
@@ -2034,8 +2064,14 @@ proc ChangeThresholdBoot {AId} {
     global Abr Defauts
 
     set val [set Abr($AId,ThresBootPC)]
-    if {! [regexp {^[0-9]+$} $val]} {return}
-    set Abr($AId,ThresBoot) [expr {1.0*[set Defauts(TreeNBoot)]*$val/100.}]
+    set n [NbBootDeLArbre $AId]
+    if {! [regexp {^(0|[1-9][0-9]?|100)$} [string trim $val]]} {
+	FaireLire "Error ! The threshold must be an integer between 0 and 100 !"
+	# back to the threshold in use
+	set Abr($AId,ThresBootPC) [expr {$n ? round(100.*$Abr($AId,ThresBoot)/$n) : $Defauts(ThresBootPC)}]
+	return
+    }
+    set Abr($AId,ThresBoot) [expr {1.0*$n*$val/100.}]
 
     if {[set Abr($AId,BootShow)]} {
 	MontreBootstrap $AId

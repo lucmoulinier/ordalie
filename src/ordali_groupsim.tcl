@@ -367,19 +367,7 @@ proc LanceCalculGroupSim {} {
     FaireLaSuite
 
     # register in the Show combobox, as LanceCalculConservation does
-    if {[info exists Cons(Entry)] && $Cons(Entry) ne ""} {
-	set Cons(Title) [$Cons(Entry) get]
-    }
-    lappend Cons(ListeCons) [list $ft $Cons(Title)]
-    if {[info exists Cons(ComboSel)] && $Cons(ComboSel) ne ""} {
-	set Lfeat {}
-	foreach fttl $Cons(ListeCons) {
-	    lappend Lfeat [lindex $fttl 0]
-	}
-	$Cons(ComboSel) configure -values $Cons(ListeCons) -width [PlusLongEltDe $Lfeat]
-	$Cons(ComboSel) current [expr {[llength $Cons(ListeCons)]-1}]
-    }
-    set Cons(ConsCou) $ft
+    AjouteAuxConservations $ft
     set ScoreMeth($ft,Title)   $Cons(Title)
     set ScoreMeth($ft,Methode) "GroupSim"
 

@@ -1928,7 +1928,7 @@ proc SequencesInformation {} {
 	-anchor w -justify left \
 	-textvariable TEdit(molw)
     label $wphc.llgt \
-	-text "Length (aa)" \
+	-text [expr {[TypeSeq] eq "DNA" ? "Length (nt)" : "Length (aa)"}] \
 	-font EdtItem \
 	-anchor w -justify right
     label $wphc.elgt \
@@ -2015,7 +2015,8 @@ proc SequencesInformation {} {
 
     incr r 5
     set c -1
-    foreach a {"AILMV" "KRH" "DEQN" "FYW" "PGST"} {
+    # (classes of amino acids : nothing for DNA and RNA)
+    foreach a [expr {[TypeSeq] eq "DNA" ? {} : {"AILMV" "KRH" "DEQN" "FYW" "PGST"}}] {
 	incr c
 	if {$c == 0} {
 	    label $wcmp.ls$r \
@@ -2346,11 +2347,23 @@ proc InfosDeLaSeq {} {
     set TEdit(hydro)   [set TDesHydro($nseqCurr)]
     set TEdit(length)  [DonneLongueurDe $nseqCurr]
     set TEdit(comppc)  [set TDesCompos($nseqCurr,pc)]
-    foreach a $ListeDesAcidesAmines v [set TDesCompos($nseqCurr,aa)] {
-	if {$v eq ""} {
-	    set v 0.0
+    # TDesCompos has the 20 amino acids, without B, X and Z : the values
+    # were displayed under the wrong letters. Computed here for all the
+    # letters displayed, bases for DNA and RNA
+    set s [string map {- {} . {} " " {} ~ {} Z {} X {}} $::Sequences($nseqCurr)]
+    set lg [string length $s]
+    foreach a $ListeDesAcidesAmines {
+	set v 0.0
+	if {$lg} {
+	    set v [expr {100.*($lg - [string length [string map [list $a ""] $s]])/$lg}]
 	}
 	set TEdit(compaa,$a) [format "%5.1f" $v]
+    }
+    if {[TypeSeq] eq "DNA"} {
+	# these values are for proteins only
+	foreach k {pi molw hydro} {
+	    set TEdit($k) "-"
+	}
     }
     foreach a {"AILMV" "KRH" "DEQN" "FYW" "PGST"} v [set TDesCompos($nseqCurr,pc)] {
 	if {$v eq ""} {
@@ -6237,7 +6250,7 @@ proc RepeintSeqs {} {
 	}
 	"conservation" {
 	    AppliqueFeature Clear
-	    set ft [lindex $Cons(ConsCou) 0]
+	    set ft [FeatureDeLaCons $Cons(ConsCou)]
 	    if {$ft ne "None"} {
 		AppliqueFeature $ft
 	    }
@@ -7456,22 +7469,7 @@ proc LanceCalculConservation {} {
 	return
     }
 
-    if {$Cons(Entry) ne ""} {
-	set Cons(Title) [$Cons(Entry) get]
-    }
-    lappend Cons(ListeCons) [list $ft $Cons(Title)]
-    if {$Cons(ComboSel) ne ""} {
-	set Lfeat {}
-	foreach fttl $Cons(ListeCons) {
-	    lassign $fttl feat title
-	    lappend Lfeat $feat
-	}
-	set wdt [PlusLongEltDe $Lfeat]
-
-	$Cons(ComboSel) configure -values $Cons(ListeCons) -width $wdt
-	$Cons(ComboSel) current [expr {[llength $Cons(ListeCons)]-1}]
-    }
-    set Cons(ConsCou) $ft
+    AjouteAuxConservations $ft
 
     set ScoreMeth($ft,Title)   $Cons(Title)
     set ScoreMeth($ft,Methode) $Cons(Method)
@@ -7482,11 +7480,45 @@ proc LanceCalculConservation {} {
 }
 
 
+proc FeatureDeLaCons {e} {
+    # entries of the Show list of the Conservation tool : "feature title".
+    # It is a text typed by the user, not a Tcl list
+    return [lindex [split $e " "] 0]
+}
+
+
+proc TitreDeLaCons {e} {
+    set i [string first " " $e]
+    if {$i == -1} {
+	return ""
+    }
+    return [string range $e $i+1 end]
+}
+
+
+proc AjouteAuxConservations {ft} {
+    # new conservation ft, in the Show list
+    global Cons
+
+    if {[info exists Cons(Entry)] && $Cons(Entry) ne ""} {
+	set Cons(Title) [$Cons(Entry) get]
+    }
+    lappend Cons(ListeCons) [string trim "$ft $Cons(Title)"]
+    if {[info exists Cons(ComboSel)] && $Cons(ComboSel) ne ""} {
+	set Lfeat [lmap e $Cons(ListeCons) {FeatureDeLaCons $e}]
+	$Cons(ComboSel) configure -values $Cons(ListeCons) -width [PlusLongEltDe $Lfeat]
+	$Cons(ComboSel) current [expr {[llength $Cons(ListeCons)]-1}]
+    }
+    set Cons(ConsCou) $ft
+
+    return
+}
+
+
 proc ChangeConservation {} {
     global Cons
 
-    set ccou [lindex [set Cons(ConsCou)] 0]
-    set Cons(Title) [lrange $Cons(ConsCou) 1 end]
+    set Cons(Title) [TitreDeLaCons $Cons(ConsCou)]
     
     RepeintNomsEtSeqs
 
@@ -7538,10 +7570,10 @@ proc SauveConservation {} {
 	return
     }
     if {[regexp {^Cons\-} $Cons(ConsCou)]} {
-	return [lindex $Cons(ConsCou) 0]
+	return [FeatureDeLaCons $Cons(ConsCou)]
     }
     
-    set ftold [lindex $Cons(ConsCou) 0]
+    set ftold [FeatureDeLaCons $Cons(ConsCou)]
     # check if feature to be saved already exists
     set ftnew [string range $ftold 3 end]
     set ifin [string last "_" $ftnew]
@@ -7621,9 +7653,9 @@ proc SauveConservation {} {
 	lappend TColScore($ftnew,Type) int
     }
 
-    set i [lsearch -regexp $Cons(ListeCons) "$ftold"]
-    set titre [lrange [lindex $Cons(ListeCons) $i] 1 end]
-    set newf "$ftnew [join $titre]"
+    # (exact name : tmpCons-JSD_1 is also the beginning of tmpCons-JSD_10)
+    set i [lsearch -exact [lmap e $Cons(ListeCons) {FeatureDeLaCons $e}] $ftold]
+    set newf [string trim "$ftnew [TitreDeLaCons [lindex $Cons(ListeCons) $i]]"]
     set Cons(Title) ""
     set Cons(ConsCou) $ftnew
     if {[info exists Cons(ComboSel)] && $Cons(ComboSel) ne ""} {
@@ -9230,7 +9262,7 @@ proc ReDessineLesScores {} {
 	    }
 	}
 	"conservation" {
-	    set Lf [lindex [set ::Cons(ConsCou)] 0]
+	    set Lf [FeatureDeLaCons $::Cons(ConsCou)]
 	    puts "Lf $Lf"
 	    if {$Lf eq "None"} {
 		return
@@ -9423,7 +9455,7 @@ proc ToggleScores {{args ""}} {
 	    set Lft [lsearch -regexp -all -inline $ListeTypesDeFeatures {^Cons\-|^Score\-}]
 	}
 	"conservation" {
-	    set Lft [lindex [set Cons(ConsCou)] 0]
+	    set Lft [FeatureDeLaCons $Cons(ConsCou)]
 	    if {$Lft eq "None"} {
 		set Lft ""
 	    }

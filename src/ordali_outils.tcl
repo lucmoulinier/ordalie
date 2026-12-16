@@ -3673,6 +3673,14 @@ proc EstUnBonPattern {motif} {
     set motif [string map [list "<" "^" ">" "$" "X" "."] $motif]
 
     #puts "motif out : $motif"
+
+    # "<", ">", K{0}, K{0,2} : found everywhere, without any residue
+    # (a bad regular expression is reported by ChercheMotif)
+    if {! [catch {regexp -- "^(?:$motif)\$" ""} vide] && $vide} {
+	FaireLire "This motif does not need any residue !\nPlease give at least one residue found once or more."
+	return 0
+    }
+
     return $motif
 }
 
@@ -3704,10 +3712,14 @@ proc CompositionAADuGroupe {{grp ""}} {
 	incr nTot [set n$a]
     }
     
+    if {! $nTot} {
+	set nTot 1
+    }
     foreach a $ListeDesAcidesAmines {
 	lappend res $a [expr {100.0*[set n$a]/$nTot}]
     }
-    foreach m {"AILMV" "KRH" "DEQN" "FYW" "PGST"} {
+    # (classes of amino acids : nothing for DNA and RNA)
+    foreach m [expr {[TypeSeq] eq "DNA" ? {} : {"AILMV" "KRH" "DEQN" "FYW" "PGST"}}] {
 	set La [split $m ""]
 	set np 0
 	foreach a $La {
