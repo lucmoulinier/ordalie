@@ -135,6 +135,7 @@ proc BuildDistrib {{plat ""}} {
     }
 
     # Create file-system
+    file mkdir licenses
     file mkdir lib
     file mkdir etc
     file mkdir doc
@@ -219,8 +220,13 @@ proc BuildDistrib {{plat ""}} {
 
     # 6 -- other needed files ---
     # add license, before, after installation
+    # Add THIRD-PARTY.txt , licenses/ direcotyr
     # text files, and icon files
     file copy -force [file join .. Ressources LICENSE] .
+    file copy -force [file join .. Ressources THIRD-PARTY.txt] .
+    cd licenses
+    file copy -force {*}[glob [file join .. .. Ressources licenses *]] .
+    cd ..
     if {$plat eq "win32-x86_64"} {
 	file copy -force {*}[glob [file join .. Ressources *.txt]] .
 	file copy -force {*}[glob [file join .. Ressources *.ico]] .
