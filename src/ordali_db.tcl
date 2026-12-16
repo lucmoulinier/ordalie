@@ -1442,7 +1442,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 	    }
 
 	    foreach e $Lf {
-		lassign [split $e ,] tmp ftype
+		set ftype [FinDeCle $e $n]
 		foreach f [set TabSF($e)] {
 		    DecortiqueUneFeature $f fstart fstop fcolor fscore fnote fcsys
 		    $db eval {insert into featali values(NULL, $ftype, $fstart, $fstop, $fcolor, $fscore, $fnote, $fcsys)}
@@ -1493,7 +1493,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 		continue
 	    }
 
-	    lassign [split $e ,] ft edt
+	    set ft [DebutDeCle $e "Edit"]
 	    set name $ft
 	    if {[regexp "Cons-T" $ft]} {
 		set type int
@@ -1523,7 +1523,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 		if {$Li == {} } {continue}
 		set Lx {}
 		foreach v $Li {
-		    lassign [split $v ,] t m i
+		    set i [lindex [split $v ,] end]
 		    lappend Lx $i
 		}
 		# insere -999. aux colonnes manquantes
@@ -2318,7 +2318,7 @@ proc CopyFeaturesToDB {} {
 	set inom [$db eval {select pk_seqinfo from seqinfo where seqname=$n}]
 
 	foreach key [array names TabSF "[MotifExact ${n}],*"] {
-	    lassign [split $key ,] tmp feat
+	    set feat [FinDeCle $key $n]
 	    set Linsert {}
 	    set Linsert_featali {}
 	    set Linsert_lnsf {}
@@ -2388,7 +2388,7 @@ proc MetAJourTableFeatures {{pkm ""}} {
 	}
 
 	foreach key [array names TabSF "[MotifExact ${n}],*"] {
-	    lassign [split $key ,] tmp feat
+	    set feat [FinDeCle $key $n]
 
 	    set Linsert_seqfeat {}
 	    set Linsert_featali {}

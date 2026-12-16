@@ -475,12 +475,7 @@ proc WriteDistanceTable {f {aT ""}} {
 	return
     }
 
-    set Ln [array names T]
-    foreach e $Ln {
-	set Le [split $e ,]
-	lappend Lnom {*}$Le
-    }
-    set Lnom [lsort -unique $Lnom]
+    set Lnom [NomsDesPCI T]
     set pl [PlusLongEltDe $Lnom]
 
     puts $foo [format "%5d" [llength $Lnom]]
@@ -808,9 +803,13 @@ proc CalculeLesPCIGenerique {Lnmsq {aTPCI ""} {symmetric 1}} {
 	}
 	
 	if {$symmetric} {
-	    foreach k [array names TPCI] {
-		lassign [split $k ,] n1 n2
-		set TPCI($n2,$n1) [set TPCI($k)]
+	    # (keys are not split : a name may have commas)
+	    set j 1
+	    foreach n1 [lrange $LNom 0 end-1] {
+		foreach n2 [lrange $LNom $j end] {
+		    set TPCI($n2,$n1) $TPCI($n1,$n2)
+		}
+		incr j
 	    }
 	    foreach n $LNom s $LSeq {
 		set l [string length [string map {"\." ""} $s]]

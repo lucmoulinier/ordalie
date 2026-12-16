@@ -54,6 +54,35 @@ proc MotifExact {n} {
 }
 
 
+proc FinDeCle {k nom} {
+    # key "nom,xxx" -> xxx : the name may have commas
+    return [string range $k [string length $nom]+1 end]
+}
+
+
+proc DebutDeCle {k fin} {
+    # key "xxx,fin" -> xxx
+    return [string range $k 0 end-[expr {[string length $fin]+1}]]
+}
+
+
+proc NomsDesPCI {aT} {
+    # names of a table of identities T(n1,n2), from its keys "n,n" :
+    # a key can not be split, the names may have commas
+    upvar $aT T
+
+    set Ln {}
+    foreach k [array names T] {
+	set m [expr {[string length $k]/2}]
+	if {[string index $k $m] eq "," && [string range $k 0 $m-1] eq [string range $k $m+1 end]} {
+	    lappend Ln [string range $k 0 $m-1]
+	}
+    }
+
+    return [lsort -unique $Ln]
+}
+
+
 proc NomsAffichesTrim {} {
     # names (keys) of the sequences displayed, without separators
     if {[InSeqlabMode]} {
@@ -368,17 +397,13 @@ proc OublieSequence {args} {
     # residues)
     global Sequences TabSF LesPoidsDesSequences GroupeDeLaSequence SeqsOut
 
-    array set Parti {}
     foreach n $args {
-	set Parti($n) 1
 	OublieInfosSeq $n
 	unset -nocomplain Sequences($n) LesPoidsDesSequences($n) GroupeDeLaSequence($n) SeqsOut($n)
     }
     if {[array exists TabSF]} {
-	foreach k [array names TabSF] {
-	    if {[info exists Parti([string range $k 0 [string first "," $k]-1])]} {
-		unset TabSF($k)
-	    }
+	foreach n $args {
+	    array unset TabSF "[MotifExact $n],*"
 	}
     }
 
@@ -574,13 +599,13 @@ proc GriseFeuillesSupprimees {AId} {
     }
     set PAD $Abr($AId,PAD)
     foreach n $Abr($AId,Supprimees) {
-	foreach id [$PAD find withtag "feuille-$n"] {
+	foreach id [$PAD find withtag "feuille-[TagNom $n]"] {
 	    # drawn as an image in the old circular trees
 	    if {[$PAD type $id] eq "text"} {
 		$PAD itemconfigure $id -fill gray60
 	    }
 	}
-	foreach id [$PAD find withtag "Rfeuille-$n"] {
+	foreach id [$PAD find withtag "Rfeuille-[TagNom $n]"] {
 	    # (no more frame if it was tagged)
 	    $PAD itemconfigure $id -outline [$PAD itemcget $id -fill] -width 0
 	    $PAD dtag $id Rtagged

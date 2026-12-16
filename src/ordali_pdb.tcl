@@ -1723,7 +1723,7 @@ proc BestPDBChainByIdentity {Ln Ls pdbid Lchn} {
 	}
 	    set Lk [array names TPCI "*,[MotifExact $nom]"]
 	foreach k $Lk {
-	    lassign [split $k ,] name tmp
+	    set name [DebutDeCle $k $nom]
 	    if {$name eq $nom || [EstUnAccessPDB $name]} {
 		continue
 	    }

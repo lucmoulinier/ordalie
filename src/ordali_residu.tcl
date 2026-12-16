@@ -4184,6 +4184,7 @@ proc RunMethode {methode {Grp ""}} {
 	array unset TbScore "Score,*"
 	set ListePil [set ListeDesPiliersDuGroupe($g)]
 
+	set NomGrp $g
 	if {$g eq "GroupeToutLeMonde"} {
 	    set g ""
 	}
@@ -4198,16 +4199,30 @@ proc RunMethode {methode {Grp ""}} {
 
 	CreeListeScore $g
 
-	set cok [NormalisationColonnes]
-	if {! $cok} {
-	    puts "\tNormalisation failed g= $g size [llength [set SDG($g)]]"
-
-	    continue
+	set Msg ""
+	if {! [NormalisationColonnes]} {
+	    set Msg "All the columns have the same score, or no score :\nconserved columns can not be distinguished."
+	} else {
+	    StockScores $ft $g
+	    # EM may not converge with few columns : kmeans is then used, as
+	    # when an ORD file is read (CreeVue)
+	    if {[catch {Tclcluspack $::ListeScore -dt coordinates -cm mm -nbc aic -wc} Lclus] &&
+		[catch {Tclcluspack $::ListeScore -dt coordinates -cm kmeans -nbc dpc -wc} Lclus]} {
+		set Msg "The scores of the columns can not be clustered :\n$Lclus"
+	    }
 	}
-
-	StockScores $ft $g
-
-	set Lclus [Tclcluspack $::ListeScore -dt coordinates -cm mm -nbc aic -wc]
+	if {$Msg ne ""} {
+	    puts "\tNo conservation for $NomGrp, size [llength $SDG($NomGrp)] : $Msg"
+	    if {$g ne ""} {
+		continue
+	    }
+	    # nothing can be shown without the whole alignment
+	    array unset ScoreMeth "[MotifExact $ft],*"
+	    unset -nocomplain ConsMeth
+	    FaireLaSuite .runmth
+	    FaireLire "Conservation not computed with the $lameth method !\n$Msg"
+	    return ""
+	}
 	TraiteResultatClusteringTcl $Lclus $ident $g "mixturemodels"
     }
 

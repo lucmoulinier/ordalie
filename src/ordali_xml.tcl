@@ -227,7 +227,7 @@ proc CreeLeMacsim {{out "dehors"} {LNoms ""} {LSeqs ""}} {
 	# (DTD : ftable (fitem+))
 	set Lnf {}
 	foreach nf [lsort [array names TabSF "[MotifExact $n],*"]] {
-	    lassign [split $nf ,] tmp type
+	    set type [FinDeCle $nf $n]
 	    if {[string first "Cons-" $type] > -1 || [set TabSF($nf)] eq {}} {
 		continue
 	    }
@@ -239,7 +239,7 @@ proc CreeLeMacsim {{out "dehors"} {LNoms ""} {LSeqs ""}} {
 	    }
 	    set ft [$si lastChild]
 	    foreach nf $Lnf {
-		lassign [split $nf ,] tmp type
+		set type [FinDeCle $nf $n]
 		foreach f [set TabSF($nf)] {
 		    DecortiqueUneFeature $f iStart iStop color score note csys target
 

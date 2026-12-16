@@ -40,7 +40,9 @@ proc LoadUnArbre {{fichierPH ""} {InOrdali 0}} {
     # (another file gave an empty, broken tree window)
     if {$LeTree ne 0} {
 	set LeTree [string trim $LeTree]
-	if {[string index $LeTree 0] ne "(" || [regexp -all {\(} $LeTree] != [regexp -all {\)} $LeTree]} {
+	# (names between quotes may have parentheses)
+	regsub -all {'(?:[^']|'')*'} $LeTree "x" SansNoms
+	if {[string index $LeTree 0] ne "(" || [regexp -all {\(} $SansNoms] != [regexp -all {\)} $SansNoms]} {
 	    set LeTree 0
 	}
     }

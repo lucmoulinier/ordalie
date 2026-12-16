@@ -453,7 +453,7 @@ proc AjoutePDBGenerique {pdbid} {
 	set nom [BonNomPDB "${pdbid}_$c"]
 	set Lk [array names Tpci "[MotifExact $nom],*"]
 	foreach k $Lk {
-	    lassign [split $k ,] tmp name
+	    set name [FinDeCle $k $nom]
 	    if {$name eq $nom} {
 		continue
 	    }
@@ -2112,7 +2112,9 @@ proc AcceptInfoSeq {w} {
     }
     
     foreach e [lsort [array names TEdit "*,*"]] {
-	lassign [split $e ,] k nseqIn
+	# the name may have commas, not k
+	set k [lindex [split $e ,] 0]
+	set nseqIn [FinDeCle $e $k]
 	if {$k in {"corr" "compaa" "compGrp" "compAll"}} {
 	    continue
 	}
@@ -4233,7 +4235,7 @@ proc ClosestDistantPCISequenceFrom {seq {what "All"}} {
 	}
 	"outside" {
 	    set g $TDuGroupeDesSeqs($seq)
-	    set l1 [lmap k [array names TPCI "[MotifExact $seq],*"] {lindex [split $k ,] 1}]
+	    set l1 [lmap k [array names TPCI "[MotifExact $seq],*"] {FinDeCle $k $seq}]
 	    set l2 $SDG($g)
 	    set Lk [lmap s [lor $l1 $l2] {set tmp "$seq,$s"}]
 	}
@@ -4255,12 +4257,12 @@ proc ClosestDistantPCISequenceFrom {seq {what "All"}} {
 	if {$pci > $pcmax} {
 	    set pcmax $pci
 	    set lmax $l2
-	    set seqmax [lindex [split $k ,] 1]
+	    set seqmax [FinDeCle $k $seq]
 	}
 	if {$pci < $pcmin} {
 	    set pcmin $pci
 	    set lmin $l2
-	    set seqmin [lindex [split $k ,] 1]
+	    set seqmin [FinDeCle $k $seq]
 	}
     }
     
@@ -6740,7 +6742,7 @@ proc AppliqueFeature {ft} {
 	}
     }
     foreach key [array names TabSF "*,[MotifExact $ft]"] {
-	lassign [split $key ,] nom tmp
+	set nom [DebutDeCle $key $ft]
 	set i [expr {[info exists Ligne($nom)] ? $Ligne($nom) : 0}]
 	if {$i == 0} {
 	    puts "Erreur ! >$nom< not found in LNOrdali !"
@@ -7449,6 +7451,10 @@ proc LanceCalculConservation {} {
     }
     
     set ft [PrepareRunOrdali]
+    # not computed : the user has been told why
+    if {$ft eq ""} {
+	return
+    }
 
     if {$Cons(Entry) ne ""} {
 	set Cons(Title) [$Cons(Entry) get]
@@ -7590,7 +7596,7 @@ proc SauveConservation {} {
 	set data {}
 	set cmp -1
 	foreach v $Lv {
-	    lassign [split $v ,] tmp tmp i
+	    set i [lindex [split $v ,] end]
 	    while {$cmp < $i} {
 		incr cmp
 		lappend data 0
@@ -9326,7 +9332,7 @@ proc DessineLesScores {{f ""}} {
 	set Lx {}
 	set Li [array names ScoreMeth "[MotifExact $f,$g],*"]
 	foreach v $Li {
-	    lassign [split $v ,] tmp tmp i 
+	    set i [lindex [split $v ,] end]
 	    lappend Lx $i
 	}
 

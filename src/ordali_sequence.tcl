@@ -2942,7 +2942,7 @@ proc CopyFullSequenceData {old new} {
 
     # features
     foreach k [array names TabSF "[MotifExact $old],*"] {
-	lassign [split $k ,] tmp key
+	set key [FinDeCle $k $old]
 	set TabSF($new,$key) [set TabSF($k)]
     }
 
@@ -2973,7 +2973,7 @@ proc CopySequenceData {old new} {
 
     # Features
     foreach k [array names TabSF "[MotifExact $old],*"] {
-	lassign [split $k ,] tmp key
+	set key [FinDeCle $k $old]
 	set TabSF($new,$key) [set TabSF($k)]
     }
 
@@ -3422,29 +3422,20 @@ proc DefineGroupForNewSeq {Lseq aT} {
     upvar $aT T
     global GroupeDeLaSequence SDG
 
+    # sequences having a group already
+    set Lautres [lmap n [NomsDesPCI T] {expr {$n in $Lseq ? [continue] : $n}}]
+
     foreach seq $Lseq {
-	set Lk {}
-	lappend Lk {*}[array names T "[MotifExact $seq],*"]
-	lappend Lk {*}[array names T "*,[MotifExact $seq]"]
-	set Lk [lsort -unique $Lk]
-	set pmax -1. ; set kmax ""
-	set ix [lsearch -exact $Lk "$seq,$seq"]
-	set Lk [lreplace $Lk $ix $ix]
-	foreach k $Lk {
-	    lassign [split $k ,] n1 n2
-	    if {$n1 in $Lseq && $n2 in $Lseq} {
-		continue
-	    }
-	    set pci [lindex [set T($k)] 0]
-	    if {$pci > $pmax} {
-		set kmax $k
-		set pmax $pci
+	# take the group of the closest sequence
+	set pmax -2. ; set close ""
+	foreach n $Lautres {
+	    foreach k [list "$seq,$n" "$n,$seq"] {
+		if {[info exists T($k)] && [lindex $T($k) 0] > $pmax} {
+		    set pmax [lindex $T($k) 0]
+		    set close $n
+		}
 	    }
 	}
-
-	# take the name of the closest sequence
-	lassign [split $kmax ,] n1 n2
-	if {$n1 eq $seq} {set close $n2} {set close $n1}
 	set g [set GroupeDeLaSequence($close)]
 	lappend SDG($g) $seq
 	set GroupeDeLaSequence($seq) $g

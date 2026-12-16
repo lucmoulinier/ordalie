@@ -882,6 +882,9 @@ proc PrepareRunOrdali {} {
     }
 
     set ft [eval $cmd]
+    if {$ft eq ""} {
+	return ""
+    }
 
     EcritLeBilanConservation $ft
 

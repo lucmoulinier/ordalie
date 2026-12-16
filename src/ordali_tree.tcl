@@ -26,6 +26,48 @@ proc FastMEExe {} {
 }
 
 
+proc NomNewick {n} {
+    # name as written in a Newick text : quoted if it has characters
+    # used by this format
+    if {[regexp {[][\s(),:;']} $n]} {
+	return "'[string map {' ''} $n]'"
+    }
+    return $n
+}
+
+
+proc TagNom {n} {
+    # name as part of a canvas tag : these characters are operators when
+    # a tag is searched
+    return [string map {% %25 ! %21 ^ %5E & %26 | %7C \" %22} $n]
+}
+
+
+proc ArbreFastME {Ln Ldst} {
+    # fastme changes or breaks the names having punctuation : they are
+    # replaced by simple ones, and put back (quoted) in the Newick text
+    set simple 1
+    foreach n $Ln {
+	if {[regexp {[^A-Za-z0-9_.|/+-]} $n]} {
+	    set simple 0
+	    break
+	}
+    }
+    if {$simple} {
+	return [fastme $Ln $Ldst]
+    }
+
+    set i 0
+    foreach n $Ln {
+	set s "S[incr i]S"
+	lappend Ls $s
+	lappend Lmap $s [NomNewick $n]
+    }
+
+    return [string map $Lmap [fastme $Ls $Ldst]]
+}
+
+
 proc InitBootstrap {AId} {
     global Abr HashRef
 
@@ -136,7 +178,7 @@ proc NormaliseTable {aT} {
 
     foreach e [array names T "*,[MotifExact $FeuilleRef]"] {
 	if {! [set T($e)]} {
-	    set k [join [lrange [split $e ","] 0 end-1] ","]
+	    set k [DebutDeCle $e $FeuilleRef]
 	    foreach r [array names T "[MotifExact $k],*"] {
 		set T($r) [expr {! [set T($r)]}]
 	    }
@@ -336,7 +378,7 @@ proc BootstrapArbre {AId Lns} {
 	    set Ldst [C_DoBootstrap $Ln $LpilC]
 	}
 	
-	set rep [fastme $Ln $Ldst]
+	set rep [ArbreFastME $Ln $Ldst]
 	set ATb 999
 	#set ATb [DecortiqueUnArbre $rep]
 	DecortiqueUnArbre $rep $ATb
@@ -356,20 +398,19 @@ proc BootstrapArbre {AId Lns} {
 
 
 proc NettoieArbre {a} {
-    set Li [regexp -all -indices -inline {'} $a]
-
-    if {$Li != {} } {
-	if {[llength $Li] % 2} {
-	    FaireLire "There are unmatching ' characters in the tree file !\nAborting ..."
-	    return 0
-	}
-	set Li [lreverse $Li]
-	foreach {ff dd} $Li {
-	    lassign $dd d tmp
-	    lassign $ff f tmp
-	    set nm [string map [list "'" "" " " _] [string range $a $d $f]]
-	    set a "[string range $a 0 $d-1]$nm[string range $a $f+1 end]"
-	}
+    # quoted names : spaces become _, and the quotes are kept only if the
+    # name needs them
+    set L [regexp -all -indices -inline {'(?:[^']|'')*'} $a]
+    regsub -all {'(?:[^']|'')*'} $a "" reste
+    if {[string first "'" $reste] != -1} {
+	FaireLire "There are unmatching ' characters in the tree file !\nAborting ..."
+	return 0
+    }
+    foreach df [lreverse $L] {
+	lassign $df d f
+	set nm [string map [list "''" "'"] [string range $a $d+1 $f-1]]
+	set nm [NomNewick [regsub -all {\s} $nm _]]
+	set a "[string range $a 0 $d-1]$nm[string range $a $f+1 end]"
     }
     set a [string map [list " " ""] $a]
 
@@ -421,6 +462,13 @@ proc CalculeUnArbre {} {
 	lappend NewAli $n $s
     }
     set SAli $NewAli
+
+    # a tree has at least 3 leaves (fastme returns a broken one)
+    if {[llength $LNoms] < 3} {
+	FaireLaSuite
+	FaireLire "Error ! At least 3 sequences with residues in the selected columns are needed to compute a tree !"
+	return
+    }
 
     if {[set Defauts(TypeGapTree)] eq "global"} {
 	# only the complete columns (no gap in any sequence) : for the
@@ -487,7 +535,7 @@ proc CalculeUnArbre {} {
     set Rap(idmean) $m
     set Rap(idsd)   $sd
 
-    set LeTree [fastme $LNoms $Ldst]
+    set LeTree [ArbreFastME $LNoms $Ldst]
 
     FaireLaSuite
 
@@ -570,7 +618,7 @@ proc ColorieDescendants {AId Lf col} {
 	    continue
 	}
 	foreach d $Ld {
-	    if {[set Li [$PAD find withtag "line-$d"]] != ""} { 
+	    if {[set Li [$PAD find withtag "line-[TagNom $d]"]] != ""} { 
 		lappend Lid {*}$Li
 	    }
 	}
@@ -627,7 +675,7 @@ proc PeintParClusters {AId} {
 	    
 	    set col [CouleurO2Ordali [CouleurDuGroupe [string range $g 5 end]]]
 	    foreach f [set SDG($g)] {
-		set id [$PAD find withtag "feuille-$f"]
+		set id [$PAD find withtag "feuille-[TagNom $f]"]
 
 		if {$id eq ""} {
 		    continue
@@ -640,7 +688,7 @@ proc PeintParClusters {AId} {
     } else {
 	set Lf [$t leaves]
 	foreach f $Lf {
-	    set id [$PAD find withtag "feuille-$f"]
+	    set id [$PAD find withtag "feuille-[TagNom $f]"]
 	    $PAD itemconfig $id -fill black
 	}
 	set Li [$PAD find withtag all]
@@ -767,9 +815,9 @@ proc PeintParPhylum {AId} {
 	    set b white
 	}
 	if {$Abr($AId,TypeTree) eq "dendrogram"} {
-	    $PAD itemconfig [$PAD find withtag "feuille-$v"] -fill $f
+	    $PAD itemconfig [$PAD find withtag "feuille-[TagNom $v]"] -fill $f
 	}
-	$PAD itemconfig [$PAD find withtag "Rfeuille-$v"] -fill $b
+	$PAD itemconfig [$PAD find withtag "Rfeuille-[TagNom $v]"] -fill $b
     }
     GriseFeuillesSupprimees $AId
 
@@ -1872,12 +1920,12 @@ proc DessineLigne {AId n xi yi xf yf} {
 	set id [$PAD create line $xi $yi $xf $yi \
 		-fill black \
 		-width 2 \
-		-tags [list DItem "line-$n"]]
+		-tags [list DItem "line-[TagNom $n]"]]
     }
     set id [$PAD create line $xf $yi $xf $yf \
 	    -fill black \
 	    -width 2 \
-	    -tags [list DItem "line-$n"]]
+	    -tags [list DItem "line-[TagNom $n]"]]
 
     return
 }
@@ -2217,19 +2265,19 @@ proc EcritNom {AId n x1 y1 x2 y2} {
 	set id [$PAD create line $xi $yi $xf $yi \
 		-fill black \
 		-width 2 \
-		-tags "line-$n"]
+		-tags "line-[TagNom $n]"]
     }
     set id [$PAD create text [expr {$xf+1}] $ym \
 	    -font "TreeFont$AId" \
 	    -fill black \
 	    -text "$NAff" \
 	    -anchor w -justify left \
-	    -tags "feuille-$n"]
+	    -tags "feuille-[TagNom $n]"]
     set Lc [$PAD bbox $id]
     set Id [$PAD create rectangle $Lc \
 	    -fill white \
 	    -outline white \
-	    -tags "Rfeuille-$n"]
+	    -tags "Rfeuille-[TagNom $n]"]
 
     $PAD lower $Id
 
@@ -2387,13 +2435,13 @@ proc EcritNomCart85 {AId n x y Angle} {
     set id [$PAD create image [expr {$x+$dx}] [expr {$y+$dy}] \
 	    -anchor $anc \
 	    -image $INAff \
-	    -tags "feuille-$n"]
+	    -tags "feuille-[TagNom $n]"]
 
     set Id [$PAD create polygon $Lc \
 	    -fill white \
 	    -outline white \
 	    -width 0 \
-	    -tags "Rfeuille-$n"]
+	    -tags "Rfeuille-[TagNom $n]"]
 
     $PAD lower $Id
 
@@ -2436,7 +2484,7 @@ proc EcritNomCart {AId n x y Angle} {
 	    -anchor $anc \
 	    -font "TreeFont$AId" \
 	    -angle $Angle \
-	    -tags "feuille-$n"]
+	    -tags "feuille-[TagNom $n]"]
 
     set Angle [expr {-1.*$Angle}]
     foreach {xp yp} $Lp {
@@ -2447,7 +2495,7 @@ proc EcritNomCart {AId n x y Angle} {
 	    -fill white \
 	    -outline white \
 	    -width 0 \
-	    -tags "Rfeuille-$n"]
+	    -tags "Rfeuille-[TagNom $n]"]
 
     $PAD lower $Id
 
@@ -2507,12 +2555,12 @@ proc EcritNomCirculaire {AId n x1 y1 x2 y2 Angle} {
 
     set id [$PAD create image $xg $yg \
 	    -anchor $anc -image $INAff \
-	    -tags "feuille-$n"]
+	    -tags "feuille-[TagNom $n]"]
     set Lc [$PAD bbox $id]
     set Id [$PAD create rectangle $Lc \
 	    -fill white \
 	    -outline white \
-	    -tags "Rfeuille-$n"]
+	    -tags "Rfeuille-[TagNom $n]"]
 
     $PAD lower $Id
 
@@ -3661,7 +3709,7 @@ proc EcritUnNoeud {AId n} {
     set nc [llength [$t children $n]]
     foreach c [$t children $n] {
 	if {[$t isleaf $c]} {
-	    append Abr($AId,OutPH) "[$t get $c name]:[$t get $c length]"
+	    append Abr($AId,OutPH) "[NomNewick [$t get $c name]]:[$t get $c length]"
 	} else {
 	    EcritUnNoeud $AId $c
 	}
@@ -3778,7 +3826,8 @@ proc NewickVersSerialisation {TextePH} {
     # - labels after ')' (bootstrap values, "I12") are ignored ;
     # - the top node is renamed "root".
 
-    set Ltok [regexp -all -inline {[(),:;]|[^(),:;\s]+} $TextePH]
+    # a name may be quoted : 'a,1' (NomNewick)
+    set Ltok [regexp -all -inline {'(?:[^']|'')*'(?=[\s(),:;]|$)|[(),:;]|[^(),:;\s]+} $TextePH]
     set ntok [llength $Ltok]
     # no branch length at all (topology only) : every branch is 1,
     # else a missing length is 0. An empty length broke the drawing.
@@ -3831,6 +3880,9 @@ proc NewickVersSerialisation {TextePH} {
 	    }
 	    default {
 		# leaf
+		if {[string index $tk 0] eq "'" && [string index $tk end] eq "'" && [string length $tk] > 2} {
+		    set tk [string map [list "''" "'"] [string range $tk 1 end-1]]
+		}
 		set Nom($tk) $tk
 		set Lg($tk) $LgDef
 		set Fils($tk) {}
@@ -3977,7 +4029,7 @@ proc RetraceToutCart {AId n} {
 	set ye [SurGrille [$t get $e ydes]]
 	$PAD create line $x $y $xe $ye \
 		-width 1 \
-		-tags [list "DItem" "line-$n"]
+		-tags [list "DItem" "line-[TagNom $n]"]
 
 	RetraceToutCart $AId $e
     }
@@ -5096,8 +5148,8 @@ proc ModeTagLeaf {{n1 ""} {n2 ""} {op ""}} {
 	set idx [lsearch -exact $Abr($AId,LSeq) $n]
 	set n [lindex $Abr($AId,LSeqOri) $idx]
 
-	set Id [$PAD find withtag "Rfeuille-$n"]
-	set If [$PAD find withtag "feuille-$n"]
+	set Id [$PAD find withtag "Rfeuille-[TagNom $n]"]
+	set If [$PAD find withtag "feuille-[TagNom $n]"]
 	$PAD itemconfig $Id -outline black -width 3
 	$PAD addtag Rtagged withtag $Id
     } else {
@@ -5321,7 +5373,7 @@ proc CopieArbre2 {td nd ta na} {
 
 proc Tree2PH {t n} {
     if {[$t isleaf $n]} {
-	return $n
+	return [NomNewick $n]
     }
 
     set x "("
@@ -5669,7 +5721,7 @@ proc ttn3 {} {
     set PAD [set Abr(1,PAD)]
     foreach l $Lsamp {
 	set n "n$l"
-	set id [$PAD find withtag "Rfeuille-$n"]
+	set id [$PAD find withtag "Rfeuille-[TagNom $n]"]
 	puts "$n $id"
 	$PAD itemconfig $id -fill blue
     }

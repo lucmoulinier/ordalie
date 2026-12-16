@@ -5011,7 +5011,7 @@ proc CreatePfamFeature {} {
     set csys  "local"
     set score 0.0
     foreach k [array names ::Rpfm "*,feat"] {
-	lassign [split $k ,] sqn tmp
+	set sqn [DebutDeCle $k "feat"]
 	foreach feat $::Rpfm($k) {
 	    lassign $feat from to color note
 	    lappend TFtmp(${sqn},"PFAM-A") [list fstart $from fstop $to fcolor $color fscore $score fnote $note fcsys $csys]
