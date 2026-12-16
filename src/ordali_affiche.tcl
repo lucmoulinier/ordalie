@@ -6072,6 +6072,7 @@ proc AfficheRegle {{w ".ordali.lessequences"}} {
     lappend LseqRegle [set TexteWRegle(Tirets)]
     lappend LseqRegle [set TexteWRegle(Comptr)]
     $WTexteRegle sequences $LseqRegle
+    AjusteVueBiotext $WTexteRegle
     $WTexteRegle configure -state disabled
 
     return
@@ -6332,6 +6333,19 @@ proc NomsDuWidget {} {
 }
 
 
+proc AjusteVueBiotext {w} {
+    # After "sequences", biotext keeps its scroll position : it was
+    # beyond the end of a shorter alignment (other instance), and
+    # drawing it crashed Ordalie. Corrected in biotext on 2026-12-16,
+    # kept here for the older libraries. A scroll of 0 puts the
+    # position back in the alignment.
+    $w xview scroll 0 units
+    $w yview scroll 0 units
+
+    return
+}
+
+
 proc AfficheNomsEtSeqs {} {
     global NomsAffiches LSOrdali LSSeqlab NomNomSeq NomTextSeq TScrollY
     
@@ -6347,12 +6361,14 @@ proc AfficheNomsEtSeqs {} {
     $NomNomSeq configure -state normal
     set Ltmp [DonneMemeLongueurListe $NomsAffiches]
     $NomNomSeq sequences [NomsPourBiotext $Ltmp]
+    AjusteVueBiotext $NomNomSeq
     $NomNomSeq configure -state disabled
 
     $NomTextSeq configure -state normal
     if {! [InSeqlabMode]} {
 	set Ltmp [DonneMemeLongueurListe $LSOrdali]
 	$NomTextSeq sequences $Ltmp
+	AjusteVueBiotext $NomTextSeq
 	$NomTextSeq configure -state disabled
     } else {
 	# in seqlab mode
@@ -6360,6 +6376,7 @@ proc AfficheNomsEtSeqs {} {
 	set Ltmp [lmap s $LSSeqlab {join $s ""}]
 	set Ltmp [DonneMemeLongueurListe $Ltmp]
 	$NomTextSeq sequences $Ltmp
+	AjusteVueBiotext $NomTextSeq
 	if {$bool} {
 	    set map [set ::Defauts(Mapping)]
 	    $NomTextSeq mapping $map
