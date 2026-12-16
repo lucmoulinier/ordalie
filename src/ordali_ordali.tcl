@@ -967,7 +967,7 @@ proc EcritLeBilanConservation {ft} {
 
     set NbGrp [expr {[llength $LNDG]-2}]
     set LesVals {}
-    set LesCpl [array get TabSF "*,$ft"]
+    set LesCpl [array get TabSF "*,[MotifExact $ft]"]
     foreach {s e} $LesCpl {
 	set LesVals [concat $LesVals $e]
     }

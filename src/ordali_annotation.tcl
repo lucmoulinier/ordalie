@@ -649,7 +649,7 @@ proc RemoveAnnotationFeatures {} {
     global TabSF ListeTypesDeFeatures
 
     array unset TabSF *,SnapAnnotation
-    set i [lsearch $ListeTypesDeFeatures "SnapAnnotation"]
+    set i [lsearch -exact $ListeTypesDeFeatures "SnapAnnotation"]
     if {$i != -1} {
 	set ListeTypesDeFeatures [lreplace $ListeTypesDeFeatures $i $i]
     }

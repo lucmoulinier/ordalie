@@ -98,19 +98,80 @@ proc MetAJourFenetreOrdali {} {
 }
 
 
+proc PbLectureFichier {fic} {
+    # why this file can not be read. Empty if it can
+    if {! [file exists $fic]} {
+	return "Error !\nFile $fic does not exists !"
+    }
+    if {[file isdirectory $fic]} {
+	return "Error !\n$fic is a folder, not a file !"
+    }
+    if {[catch {open $fic r} f]} {
+	return "Error !\nFile $fic can not be read !\n($f)"
+    }
+    close $f
+
+    return ""
+}
+
+
+proc AvertitOuverture {Msg} {
+    # file not opened : message in a window, or written in batch mode
+    if {[ModeI]} {
+	FaireLire $Msg
+    } else {
+	puts "\n$Msg\n"
+    }
+
+    return
+}
+
+
+proc MsgFichierAbime {fic Msg} {
+    # the Tcl error is given between parentheses, shortened
+    set Msg [string trim [lindex [split $Msg "\n"] 0]]
+    if {[string length $Msg] > 200} {
+	set Msg "[string range $Msg 0 199]..."
+    }
+
+    set fmt ""
+    if {[TypeAli] ne "pasdali"} {
+	set fmt ", or not in the [TypeAli] format"
+    }
+
+    return "Error !\nFile $fic could not be loaded !\nIt may be damaged$fmt.\n($Msg)"
+}
+
+
 proc LoadingAlignement {} {
-    global LongueurTotale ListeTypesDeFeatures Defauts TabSF db
-    global LNOrdali Sequences AlnName AlnScore AlnNote
-    
+    # Returns the file loaded, an empty string without file, and 0
+    # when it can not be loaded : the user has been told why
+    global Defauts
+
     if {[TypeAli] eq "pasdali"} {
 	return ""
     }
-    
+
     set fic [set Defauts(Fichier[TypeAli])]
-    if {!  [file exists $fic]} {
-	puts "\nError !\nFile $fic does not exists \n"
+    set Pb [PbLectureFichier $fic]
+    if {$Pb ne ""} {
+	AvertitOuverture $Pb
 	return 0
     }
+    if {[catch {ChargeAlignement $fic} Ret]} {
+	puts "\nLoadingAlignement : $fic not loaded\n$::errorInfo"
+	AvertitOuverture [MsgFichierAbime $fic $Ret]
+	return 0
+    }
+
+    return $Ret
+}
+
+
+proc ChargeAlignement {fic} {
+    global LongueurTotale ListeTypesDeFeatures Defauts TabSF db
+    global LNOrdali Sequences AlnName AlnScore AlnNote
+    
     if {! [VerifieFormatAlignement $fic [TypeAli]]} {
 	return 0
     }
@@ -384,7 +445,7 @@ proc AjoutePDBGenerique {pdbid} {
     set nomMax ""
     foreach c $Lchains {
 	set nom [BonNomPDB "${pdbid}_$c"]
-	set Lk [array names Tpci "$nom,*"]
+	set Lk [array names Tpci "[MotifExact $nom],*"]
 	foreach k $Lk {
 	    lassign [split $k ,] tmp name
 	    if {$name eq $nom} {
@@ -945,7 +1006,7 @@ proc ComputeAddSeqs {seqType what} {
 			if {$nom eq $best} {
 			continue
 		    }
-		    set i [lsearch $LNAddSeq $nom]
+		    set i [lsearch -exact $LNAddSeq $nom]
 		    set LNAddSeq [lreplace $LNAddSeq $i $i]
 		    set LSAddSeq [lreplace $LSAddSeq $i $i]
 		    # chain not kept : not a structure of
@@ -971,7 +1032,7 @@ proc ComputeAddSeqs {seqType what} {
 	if {$n eq ""} {
 	    lappend tmpS ""
 	} else {
-	    set i [lsearch $LNomsAli $n]
+	    set i [lsearch -exact $LNomsAli $n]
 	    lappend tmpS [lindex $LSeqsAli $i]
 	}
     }
@@ -1004,7 +1065,7 @@ proc ComputeAddSeqs {seqType what} {
 	    # the chain (Q12345_A) : only add the _A entry
 	    # for a bare UniProt name (else Q12345_A_A)
 	    if {[EstUnUniProt $n] && [DonneChainDeAccessPDB $n] eq ""} {
-		set i [lsearch $LNomsAli $n]
+		set i [lsearch -exact $LNomsAli $n]
 		set s [lindex $LSeqsAli $i]
 		set Sequences(${n}_A) $s
 	    }		
@@ -1651,7 +1712,7 @@ proc SequencesInformation {} {
 	}
     }
     RetourneTableau TDesSeqnames Tret
-    set nseqCurr $Tret($nseq)
+    set nseqCurr [lindex $Tret($nseq) 0]
 
     set LMx [PlusLongEltDe $Ln]
     set TEdit(FWarn) $wf.top
@@ -1962,7 +2023,7 @@ proc CloseInfoSeq {w} {
 
     set nseqCombo [$TEdit(combo) get]
     RetourneTableau TDesSeqnames Tret
-    set nseqCurr $Tret($nseqCombo)
+    set nseqCurr [lindex $Tret($nseqCombo) 0]
 
     CheckChangesInSequenceInformation
     
@@ -2006,7 +2067,7 @@ proc AcceptInfoSeq {w} {
 	    "seqname" {
 		set LT [array get TDesSeqnames]
 		set Lr [lmap {a b} $LT {set $b}]
-		if {[llength [lsearch -all $Lr $r]] == 1} {
+		if {[llength [lsearch -exact -all $Lr $r]] == 1} {
 		    set TDesSeqnames($nseq) $r
 		}
 	    }
@@ -2186,7 +2247,7 @@ proc GetInfoOfSeq {w} {
     
     set nseqCombo [$w get]
     RetourneTableau TDesSeqnames Tret
-    set nseqCurr $Tret($nseqCombo)
+    set nseqCurr [lindex $Tret($nseqCombo) 0]
 
     InfosDeLaSeq
 
@@ -3453,7 +3514,7 @@ proc LesFeaturesUtilisees {ft etat} {
 	set LFeatCourantes [linsert $LFeatCourantes 0 $ft]
     set LFeatCourantes [lunique $LFeatCourantes]
     } else {
-	set i [lsearch $LFeatCourantes $ft]
+	set i [lsearch -exact $LFeatCourantes $ft]
 	set LFeatCourantes [lreplace $LFeatCourantes $i $i]
     }
     
@@ -4109,7 +4170,7 @@ proc ClosestDistantPCISequenceFrom {seq {what "All"}} {
 
     switch $what {
 	"All" {
-	    set Lk [array names TPCI "$seq,*"]
+	    set Lk [array names TPCI "[MotifExact $seq],*"]
 	}
 	"group" {
 	    set g $TDuGroupeDesSeqs($seq)
@@ -4117,12 +4178,12 @@ proc ClosestDistantPCISequenceFrom {seq {what "All"}} {
 	}
 	"outside" {
 	    set g $TDuGroupeDesSeqs($seq)
-	    set l1 [lmap k [array names TPCI "$seq,*"] {lindex [split $k ,] 1}]
+	    set l1 [lmap k [array names TPCI "[MotifExact $seq],*"] {lindex [split $k ,] 1}]
 	    set l2 $SDG($g)
 	    set Lk [lmap s [lor $l1 $l2] {set tmp "$seq,$s"}]
 	}
     }
-    if {[set i [lsearch $Lk "$seq,$seq"]] > -1} {
+    if {[set i [lsearch -exact $Lk "$seq,$seq"]] > -1} {
 	set Lk [lreplace $Lk $i $i]
     }
     # keep pairs whose identity is known
@@ -5667,9 +5728,9 @@ proc CouleursOrdali {MolId} {
 
     set IdxDernierGroupe [expr {[llength $LNDG] - 2}]
     foreach groupe [lrange $LNDG 1 $IdxDernierGroupe] {
-	set Ya [lsearch [set SDG($groupe)] $SeqSel]
+	set Ya [lsearch -exact [set SDG($groupe)] $SeqSel]
 	if {$Ya != -1} {
-	    set NoGr [lsearch $LNDG $groupe]
+	    set NoGr [lsearch -exact $LNDG $groupe]
 	    set NmGr $groupe
 	}
     }
@@ -5980,7 +6041,7 @@ proc MarqueSequencesInactives {} {
     set Li [LesSequencesInactives]
 
     foreach n $Li {
-	set y [expr {[lsearch $LNOrdali $n] + 1}]
+	set y [expr {[lsearch -exact $LNOrdali $n] + 1}]
 	$NomNomSeq tag add SLock $y.0 "$y.0 wordend"
     }
 
@@ -6165,6 +6226,42 @@ proc InitAffichage {} {
 }
 
 
+proc NomsPourBiotext {Liste} {
+    # names as given to the names widget : Biotext has one byte per
+    # column, an accented letter (two bytes) is displayed without its
+    # accent, any other character as "?". Only the display changes,
+    # never the name of the sequence (see NomsDuWidget)
+    if {[string is ascii $Liste]} {
+	return $Liste
+    }
+    # accented letters, then the same letters without accent
+    set Acc "\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d8\u0152\u00d9\u00da\u00db\u00dc\u00dd\u0178\u0160\u017d"
+    set San "AAAAAAACEEEEIIIINOOOOOOOUUUUYYSZ"
+    append Acc [string tolower $Acc] "\u00df"
+    append San [string tolower $San] "s"
+    set Map {}
+    foreach a [split $Acc ""] b [split $San ""] {
+	lappend Map $a $b
+    }
+
+    return [lmap n $Liste {regsub -all {[^\u0001-\u007f]} [string map $Map $n] "?"}]
+}
+
+
+proc NomsDuWidget {} {
+    # names displayed, one by row of the names widget, as they are :
+    # the widget has them without accents (NomsPourBiotext)
+    global NomNomSeq NomsAffiches
+
+    set Ln [$NomNomSeq output all]
+    if {! [info exists NomsAffiches] || [llength $NomsAffiches] != [llength $Ln]} {
+	return $Ln
+    }
+
+    return $NomsAffiches
+}
+
+
 proc AfficheNomsEtSeqs {} {
     global NomsAffiches LSOrdali LSSeqlab NomNomSeq NomTextSeq TScrollY
     
@@ -6179,7 +6276,7 @@ proc AfficheNomsEtSeqs {} {
 
     $NomNomSeq configure -state normal
     set Ltmp [DonneMemeLongueurListe $NomsAffiches]
-    $NomNomSeq sequences $Ltmp
+    $NomNomSeq sequences [NomsPourBiotext $Ltmp]
     $NomNomSeq configure -state disabled
 
     $NomTextSeq configure -state normal
@@ -6350,7 +6447,7 @@ proc ColorieNomsSelonGroupes {{quoi show}} {
 	$NomNomSeq tag configure TCG$icol -background $col -foreground black
 	set Lt {}
 	foreach n $SDG($g) {
-	    set y [lsearch $Lrefs $n]
+	    set y [lsearch -exact $Lrefs $n]
 	    incr y
 	    lappend Lt $y.0 "$y.end"
 	}
@@ -6442,7 +6539,7 @@ proc ColorieNomsSelonPhylum {{quoi show}} {
 	set Ltag {}
 	foreach n $Lnoms {
 	    if {[string trim $n] eq ""} {continue}
-	    set i [lsearch $Lrefs $n]
+	    set i [lsearch -exact $Lrefs $n]
 	    if {$i == -1} {
 		puts "\nColorieSeleonPhylum\n$n non trouve !"
 		continue
@@ -6539,7 +6636,7 @@ proc AppliqueFeature {ft} {
     set ftnsp [string map {" " ""} $ft]
     
     set Lt [$NomTextSeq tag names]
-    set LaFeat [lsearch -regexp -all -inline $Lt "_${ftnsp}_"]
+    set LaFeat [lsearch -glob -all -inline $Lt "*_[MotifExact $ftnsp]_*"]
     if {$LaFeat ne ""} {
 	# all in one command (see above)
 	$NomTextSeq tag delete {*}$LaFeat
@@ -6587,7 +6684,7 @@ proc AppliqueFeature {ft} {
 	    set Ligne($n) $i
 	}
     }
-    foreach key [array names TabSF "*,$ft"] {
+    foreach key [array names TabSF "*,[MotifExact $ft]"] {
 	lassign [split $key ,] nom tmp
 	set i [expr {[info exists Ligne($nom)] ? $Ligne($nom) : 0}]
 	if {$i == 0} {
@@ -6947,7 +7044,7 @@ proc PrintCanvasToGif2 {w {fileout ""}} {
 proc DetruitLaFeature {f} {
     global EtatBtnFeat TabSF ListeTypesDeFeatures
 
-    set i [lsearch $ListeTypesDeFeatures $f]
+    set i [lsearch -exact $ListeTypesDeFeatures $f]
     if {$i == -1} {return}
 
     if {[QuelMode] eq "feature"} {
@@ -6958,11 +7055,11 @@ proc DetruitLaFeature {f} {
 	}
     }
     set ListeTypesDeFeatures [lreplace $ListeTypesDeFeatures $i $i]
-    catch {array unset TabSF "*,$f"}
+    catch {array unset TabSF "*,[MotifExact $f]"}
     # scores of a conservation feature : EnregistreLeMac writes them
     # in the instance, and CreeVue creates the feature again from them
     if {[string match "Cons-*" $f]} {
-	array unset ::ScoreMeth "$f,*"
+	array unset ::ScoreMeth "[MotifExact $f],*"
     }
 
     return
@@ -7099,7 +7196,8 @@ proc NouveauClustering {{quoi ""}} {
     # Prepare and compute criterions
     #
     # Lvals : list to be clustered. Start with ID
-    set Lval $Lnom
+    # (rows are lists : a name may have brackets or braces)
+    set Lval [lmap n $Lnom {list $n}]
     foreach type $LCriteres {
 	set Lv {}
 	switch $type {
@@ -7406,18 +7504,18 @@ proc SauveConservation {} {
     }
 
     # replace in TabSF
-    set Lf [array names TabSF "*,$ftold"]
+    set Lf [array names TabSF "*,[MotifExact $ftold]"]
     foreach f $Lf {
 	regsub ",$ftold" $f ",$ftnew" nf
 	set TabSF($nf) [set TabSF($f)]
     }
 
-    set Lf [array names ScoreMeth "${ftold},*"]
+    set Lf [array names ScoreMeth "[MotifExact ${ftold}],*"]
     foreach f $Lf {
 	regsub "$ftold" $f "$ftnew" nf
 	set ScoreMeth($nf) [set ScoreMeth($f)]
     }
-    array unset ScoreMeth "${ftold},*"
+    array unset ScoreMeth "[MotifExact ${ftold}],*"
     set ConsMeth(${nf},Title) [set Cons(Title)]
 
     DetruitLaFeature $ftold
@@ -7433,7 +7531,7 @@ proc SauveConservation {} {
 	if {! [info exists ScoreMeth($ftnew,Edit)]} {
 	    continue
 	}
-	set Lv [lsort -dictionary [array names ScoreMeth "$ftnew,$g,*"]]
+	set Lv [lsort -dictionary [array names ScoreMeth "[MotifExact $ftnew,$g],*"]]
 	set data {}
 	set cmp -1
 	foreach v $Lv {
@@ -7921,7 +8019,7 @@ proc UpdateNoms {} {
     ChangeNomsAff $::Defauts(NomsAffiches)
     $::NomNomSeq configure -state normal
     $::NomNomSeq delete 1.0 end
-    $::NomNomSeq insert end $::NomsAffiches
+    $::NomNomSeq insert end [NomsPourBiotext $::NomsAffiches]
     $::NomNomSeq configure -state disabled
     
     return
@@ -8841,8 +8939,11 @@ proc ChercheNom {} {
     set SearchNom [string trim $SearchNom]
     if {$SearchNom eq ""} {return}
 
-    set Ln [$NomNomSeq output all]
-    set Li [lsearch -all -nocase -regexp $Ln $SearchNom]
+    set Ln [NomsDuWidget]
+    if {[catch {lsearch -all -nocase -regexp $Ln $SearchNom} Li] || $Li eq ""} {
+	# not a regular expression : the text itself (a[b]c)
+	set Li [lsearch -all -nocase -glob $Ln "*[MotifExact $SearchNom]*"]
+    }
     if {$Li eq ""} {return}
 
     if {! [info exists SNOld] || $SNOld ne $SearchNom} {
@@ -9168,7 +9269,7 @@ proc DessineLesScores {{f ""}} {
 	
 	set Lv {}
 	set Lx {}
-	set Li [array names ScoreMeth "$f,$g,*"]
+	set Li [array names ScoreMeth "[MotifExact $f,$g],*"]
 	foreach v $Li {
 	    lassign [split $v ,] tmp tmp i 
 	    lappend Lx $i
@@ -10311,7 +10412,7 @@ proc LogChangesDuringInfoUpdate {aT} {
 	    continue
 	}
 
-	foreach k [lsort [array names Chg "$n,*"]] {
+	foreach k [lsort [array names Chg "[MotifExact $n],*"]] {
 	    lassign [set Chg($k)] old new
 	    puts "$k | $old ==> $new "
 	}

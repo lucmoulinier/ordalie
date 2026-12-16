@@ -70,7 +70,7 @@ proc RetourEditFeatures {what} {
     set i 0
     set Li {}
     foreach f $ListeTypesDeFeatures {
-	if {! [llength [array names TabSF "*,$f"]]} {
+	if {! [llength [array names TabSF "*,[MotifExact $f]"]]} {
 	    lappend Li $i
 	}
 	incr i
@@ -82,7 +82,7 @@ proc RetourEditFeatures {what} {
 	    # otherwise CreeVue creates it again when the file is opened
 	    set f [lindex $ListeTypesDeFeatures $i]
 	    if {[string match "Cons-*" $f]} {
-		array unset ::ScoreMeth "$f,*"
+		array unset ::ScoreMeth "[MotifExact $f],*"
 	    }
 	    set ListeTypesDeFeatures [lreplace $ListeTypesDeFeatures $i $i]
 	}
@@ -90,7 +90,7 @@ proc RetourEditFeatures {what} {
     # conservation features deleted with "Delete Feature"
     foreach f $LTFori {
 	if {[string match "Cons-*" $f] && $f ni $ListeTypesDeFeatures} {
-	    array unset ::ScoreMeth "$f,*"
+	    array unset ::ScoreMeth "[MotifExact $f],*"
 	}
     }
 
@@ -230,7 +230,7 @@ proc SelectSeqRegion {pos what {what2 ""}} {
 		"group" {
 		    if {$EFeat(gref) eq ""} {return}
 		    foreach s [set SDG($EFeat(gref))] {
-			set y [expr {[lsearch $LNOrdali $s]+1}]
+			set y [expr {[lsearch -exact $LNOrdali $s]+1}]
 			lappend toTag $y.$xi $y.$xf
 		    }
 		}
@@ -918,7 +918,7 @@ proc SelectAllItemFeatureForEditing {what pos} {
 	    continue
 	}
 
-	set y [expr {[lsearch $LNOrdali $n] +1}]
+	set y [expr {[lsearch -exact $LNOrdali $n] +1}]
 	foreach f [set TabSF($n,$ft)] {
 	    DecortiqueUneFeature $f dg fg col sco note csys
 	    incr fg
@@ -955,18 +955,18 @@ proc DeleteFeature {what pos} {
 
     switch $what {
 	"seq" {
-	    array unset TabSF "${nom},$ft"
+	    array unset TabSF "[MotifExact ${nom},$ft]"
 	}
 	"group" {
 	    set g [set GroupeDeLaSequence($nom)]
 	    foreach n [set SDG($g)] {
-		array unset TabSF "${n},$ft"
+		array unset TabSF "[MotifExact ${n},$ft]"
 	    }
 	}
 	"all" {
 	    # la feature disparait completement !!
-	    array unset TabSF "*,$ft"
-	    set i [lsearch $ListeTypesDeFeatures $ft]
+	    array unset TabSF "*,[MotifExact $ft]"
+	    set i [lsearch -exact $ListeTypesDeFeatures $ft]
 	    set ListeTypesDeFeatures [lreplace $ListeTypesDeFeatures $i $i]
 	    set EFeat(FTypes) [linsert $ListeTypesDeFeatures 0 "None"]
 	    $EFeat(FeatCombo) configure -values $EFeat(FTypes)
@@ -1059,7 +1059,7 @@ proc DeleteFeatItem {what pos} {
 	"group" {
 	    set g [set GroupeDeLaSequence($nom)]
 	    foreach s [set SDG($g)] {
-		lappend Ly [expr {[lsearch $LNOrdali $s]+1}]
+		lappend Ly [expr {[lsearch -exact $LNOrdali $s]+1}]
 	    }
 	}
 	"all" {
@@ -1086,7 +1086,7 @@ proc DeleteFeatItem {what pos} {
 	    # to highest priority
 	    set Lt [lreverse [$NomTextSeq tag names $y.$x]]
 	    # take the first for "FDisp" and "FX"
-	    if {[set tF [lsearch -inline -regexp $Lt $Fptrn]] ne ""} {
+	    if {[set tF [lsearch -inline -glob $Lt "*[MotifExact $Fptrn]*"]] ne ""} {
 		set tagcol [string range $tF [string length "$Fptrn"] end]
 	    }
 	    # note of the item on top : the last one of the notes there
@@ -1437,7 +1437,7 @@ proc CentreAliOnFeat {x y} {
     set Lt [$PAD gettags [$PAD find withtag current]]
     set lc [lsearch -inline -regexp $Lt {^TCoord}]
     lassign [split $lc @] tmp type nom d f
-    set y [expr {[lsearch $::LNOrdali $nom] + 1}]
+    set y [expr {[lsearch -exact $::LNOrdali $nom] + 1}]
     set x [expr {int(1.0*($f-$d)/2)+$d}]
 
     focus -force [winfo toplevel $::NomTextSeq]
@@ -2618,7 +2618,7 @@ proc AjouteItemsDeFeatures {file Lrec LnewFeat} {
 	set ou "line $nl of [file tail $file]"
 
 	# check if name is present in alignment
-	if {[lsearch $LNOrdali $nom] == -1} {
+	if {[lsearch -exact $LNOrdali $nom] == -1} {
 	    FaireLire "Sequence named $nom not present in the alignment ($ou) !\nFeature discarded !"
 	    continue
 	}
@@ -2747,7 +2747,7 @@ proc AjouteItemsDeFeatures {file Lrec LnewFeat} {
 
     # keep only feature types with at least one feature
     foreach ft $LnewFeat {
-	if {[array names TabSF "*,$ft"] ne ""} {
+	if {[array names TabSF "*,[MotifExact $ft]"] ne ""} {
 	    lappend ListeTypesDeFeatures $ft
 	}
     }

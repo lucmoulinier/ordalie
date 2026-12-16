@@ -226,7 +226,7 @@ proc CreeLeMacsim {{out "dehors"} {LNoms ""} {LSeqs ""}} {
 	# there is at least one feature to write
 	# (DTD : ftable (fitem+))
 	set Lnf {}
-	foreach nf [lsort [array names TabSF "$n,*"]] {
+	foreach nf [lsort [array names TabSF "[MotifExact $n],*"]] {
 	    lassign [split $nf ,] tmp type
 	    if {[string first "Cons-" $type] > -1 || [set TabSF($nf)] eq {}} {
 		continue
@@ -1147,7 +1147,7 @@ proc MetAJourArbreXml {} {
     set Ldat [$RId selectNodes //seq-data]
     foreach n $Lseq d $Ldat {
 	set s [$n selectNodes string(.)]
-	set ix [lsearch $LNOrdali $s]
+	set ix [lsearch -exact $LNOrdali $s]
 	if {$ix == -1} {
 	    set p [$n parentNode]
 	    $p delete

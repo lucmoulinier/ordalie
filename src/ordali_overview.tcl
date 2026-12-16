@@ -287,7 +287,7 @@ proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0}} {
 	if {! $Show} {
 	    $wc lower [set Ovw(O$Id,$ft)]
 	    set lf [set Ovw(O$Id,FeatAff)]
-	    set i [lsearch $lf $ft]
+	    set i [lsearch -exact $lf $ft]
 	    set lf [lreplace $lf $i $i]
 	    set Ovw(O$Id,FeatAff) [linsert $lf 0 $ft]
 	} else {
@@ -530,7 +530,7 @@ proc DetruitOverview {{Id ""}} {
     }
 
     foreach id $Lids {
-	set i [lsearch [set Ovw(Liste)] $id]
+	set i [lsearch -exact [set Ovw(Liste)] $id]
 	set Ovw(Liste) [lreplace [set Ovw(Liste)] $i $i]
 	
 	if {[info exists Ovw(O$id,Images)]} {

@@ -87,7 +87,7 @@ proc FaitSuperposition {{Init 0} {molref ""}} {
     FaireAttendre "Please wait ...\nSuperposing structures ..."
 
     # put reference on top of list
-    set i [lsearch $StrucAVoir $molref]
+    set i [lsearch -exact $StrucAVoir $molref]
     set StrucAVoir [lreplace $StrucAVoir $i $i]
     set StrucAVoir [linsert $StrucAVoir 0 $molref]
 

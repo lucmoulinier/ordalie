@@ -529,7 +529,9 @@ proc ClusterSeqsDeCluspackTcl {Lres aTDeGrp aLGrp} {
     foreach c $Lres {
 	set ngr "Group$i"
 	lappend Lgrp $ngr
-	set tab($ngr) $c
+	# each member is a list of one element : its name, quoted
+	# when it has brackets or braces
+	set tab($ngr) [lmap e $c {lindex $e 0}]
 	incr i
     }
 
@@ -1032,7 +1034,7 @@ proc ReordonneGroupes {lg} {
     set lg [lsort -command TrieNomGroupe $lg]
     #set lg [lsort -dictionary $lg]
     foreach g [list GroupeToutLeMonde all] {
-	set i [lsearch $lg $g]
+	set i [lsearch -exact $lg $g]
 	if {$i != -1 && ! $i} {
 	    set lg [lreplace $lg $i $i]
 	    set lg [linsert $lg 0 $g]
@@ -1220,7 +1222,7 @@ proc kir {{method ""}} {
 	return
     }
     foreach g $LNDG {
-	set Lv [array names ScoreMeth "Cons-BILD,$g,*"]
+	set Lv [array names ScoreMeth "[MotifExact Cons-BILD,$g],*"]
 	puts "\ng= $g [llength $Lv]"
 	set Lv [lsort -dictionary $Lv]
 	set Lout {}

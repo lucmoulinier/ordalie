@@ -1729,7 +1729,7 @@ proc Convert2RefSeq {Lid} {
     array set T [eSummaryREST protein $Lgi]
     foreach n $Lunk gi $Lgi {
 	if {[info exists T($gi,refseq)] && [set T($gi,refseq)] ne ""} {
-	    set i [lsearch $Lid $n]
+	    set i [lsearch -exact $Lid $n]
 	    lset Lrep $i [set T($gi,refseq)]
 	}
     }

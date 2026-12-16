@@ -603,7 +603,7 @@ proc DessineVrpDe {} {
     global Vrp LNDG
 
     set s [set Vrp(seqSelName)]
-    set i [lsearch [set Vrp(NameList)] $s]
+    set i [lsearch -exact [set Vrp(NameList)] $s]
     set Vrp(seqSel) $i
     
     if {$s eq "All"} {set s "GroupeToutLeMonde"}

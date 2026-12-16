@@ -826,11 +826,11 @@ proc FichierSwDuPdb {Lignes chnin} {
     
     if {$nom1 != "" && $nom2 != ""} {
 	set idx "none"
-	if {[lsearch $LNOrdali $nom1] != -1} {
-	    set idx [lsearch $LNOrdali $nom1]
+	if {[lsearch -exact $LNOrdali $nom1] != -1} {
+	    set idx [lsearch -exact $LNOrdali $nom1]
 	}
-	if {[lsearch $LNOrdali $nom2] != -1} {
-	    set idx [lsearch $LNOrdali $nom2]
+	if {[lsearch -exact $LNOrdali $nom2] != -1} {
+	    set idx [lsearch -exact $LNOrdali $nom2]
 	}
     }
     
@@ -1721,7 +1721,7 @@ proc BestPDBChainByIdentity {Ln Ls pdbid Lchn} {
 	} else {
 	    set nom "${pdbid}_$c"
 	}
-	    set Lk [array names TPCI "*,$nom"]
+	    set Lk [array names TPCI "*,[MotifExact $nom]"]
 	foreach k $Lk {
 	    lassign [split $k ,] name tmp
 	    if {$name eq $nom || [EstUnAccessPDB $name]} {

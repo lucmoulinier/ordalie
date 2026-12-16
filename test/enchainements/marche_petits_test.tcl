@@ -10,9 +10,6 @@ fconfigure stdout -buffering line
 set Tmp [file join [expr {[info exists env(TMPDIR)] ? $env(TMPDIR) : "/tmp"}] marches_[pid]]
 set Fic [Genere $Tmp]
 set Echecs 0
-# bug J1 (clustering secator, valeurs égales : Ordalie se ferme) : il arrêterait presque toutes les marches.
-# A retirer quand J1 sera corrigé.
-if {! [info exists env(MARCHE_SANS)]} {set env(MARCHE_SANS) {^clustering}}
 foreach k {s2 s3 s4 s8 unecol dixcol identiques adn noms} {
     foreach g $Graines {
 	set s $Tmp/$k.$g.log

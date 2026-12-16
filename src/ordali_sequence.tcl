@@ -7,8 +7,8 @@
 
 
 proc OuvrirFichierAlignementDansOrdali {{type "Unk"} {Fichier ""}} {
-    global Sequences FichierTFA FichierXML FichierMSF FichierRSF FichierORD FichierALN Defauts
-    
+    global Sequences
+
     if {[info exists Sequences]} {
 	FaireLire "Close the current file first !"
 	return
@@ -30,12 +30,62 @@ proc OuvrirFichierAlignementDansOrdali {{type "Unk"} {Fichier ""}} {
 	return
     }
 
+    set Pb [PbLectureFichier $Fichier]
+    if {$Pb ne ""} {
+	FaireLire $Pb
+	return
+    }
+
     if {[EstUnFichierRSF $type $Fichier]} {
 	FaireLire "The RSF format is not supported anymore !"
 	return
     }
 
+    # a file that can not be loaded leaves nothing behind : no loading
+    # window, no half read alignment. The next one can be opened
     DemarrageOrdali .wroom
+    if {[catch {ChargeFichierDansOrdali $type $Fichier} Ret]} {
+	puts "\nOuvrirFichierAlignementDansOrdali : $Fichier not opened\n$::errorInfo"
+	set Msg [MsgFichierAbime $Fichier $Ret]
+	AbandonneOuverture
+	FaireLire $Msg
+	return
+    }
+    if {$Ret eq "0"} {
+	# already told why
+	AbandonneOuverture
+	return
+    }
+
+    #FaireLaSuite
+    FinDemarrage .wroom
+
+    return
+}
+
+
+proc AbandonneOuverture {} {
+    # file not loaded : back to an empty Ordalie
+    for {set i 0} {$i < 10 && [ModeI] && [winfo exists .fattendre]} {incr i} {
+	FaireLaSuite
+    }
+    if {[ModeI]} {
+	catch {FinDemarrage .wroom}
+	catch {destroy .wroom}
+    }
+    if {[catch {FermeFichier nosave} Msg]} {
+	puts "\nAbandonneOuverture : $Msg\n$::errorInfo"
+	unset -nocomplain ::Sequences
+	LesDefauts TypeAli "pasdali"
+    }
+
+    return
+}
+
+
+proc ChargeFichierDansOrdali {type Fichier} {
+    # Returns 0 when the file is not loaded (the user knows why)
+    global FichierTFA FichierXML FichierMSF FichierRSF FichierORD FichierALN Defauts
 
     if {"tdom" ni [package names]} {
 	LoadTclPackages
@@ -53,7 +103,7 @@ proc OuvrirFichierAlignementDansOrdali {{type "Unk"} {Fichier ""}} {
 		    2 {set type "TFA"}
 		    3 {set type "ALN"}
 		    4 {set type "ORD"}
-		    5 {return}
+		    default {return 0}
 		}
 	    }
 	} else {
@@ -99,7 +149,9 @@ proc OuvrirFichierAlignementDansOrdali {{type "Unk"} {Fichier ""}} {
 	}
     }
 
-    LoadingAlignement
+    if {[LoadingAlignement] in {0 ""}} {
+	return 0
+    }
     if {[set Defauts(PreCompute)]} {
 	PreCalculs
     }
@@ -116,10 +168,7 @@ proc OuvrirFichierAlignementDansOrdali {{type "Unk"} {Fichier ""}} {
 	wm title [winfo toplevel $::NomFenetreOrdali] [TitreFenetreOrdali]
     }
 
-    #FaireLaSuite
-    FinDemarrage .wroom
-
-    return
+    return 1
 }
 
 
@@ -641,7 +690,7 @@ proc CreeLAlignementDeLaFenetre {format {outfile ""}} {
     # (separators of groups)
     set Lnom {}
     set Lseq {}
-    foreach n [lrange [$NomNomSeq output all] $ym-1 $yx-1] s [lrange [$NomTextSeq output all] $ym-1 $yx-1] {
+    foreach n [lrange [NomsDuWidget] $ym-1 $yx-1] s [lrange [$NomTextSeq output all] $ym-1 $yx-1] {
 	set n [string trim $n]
 	if {$n eq ""} {
 	    continue
@@ -1517,8 +1566,8 @@ proc InitPosSeqGenGenSeq {} {
 	lassign $nt n tmp
 	if {! [info exists Sequences($n)]} {continue}
 	set n [BonNomPDB $n]
-	array unset TPSG "${n}@*"
-	array unset TPGS "${n}@*"
+	array unset TPSG "[MotifExact ${n}]@*"
+	array unset TPGS "[MotifExact ${n}]@*"
 	set mol [DonneIdDeAccessPDB $n]
 	set chn [DonneChainDeAccessPDB $n]
 	set sp [$mol _resnumber -chain $chn -polymer]
@@ -2419,7 +2468,7 @@ proc CalculeLesSeuils {pilier {nmgrp ""} {thr ""}} {
 
 proc DonneCompositionDe {n {s ""}} {
     if {$s eq ""} {
-	set i [lsearch $::LNOrdali $n]
+	set i [lsearch -exact $::LNOrdali $n]
 	set s [lindex $::LSOrdali $i]
     }
     set s [string map [list "-" "" "Z" "" "X" "" "." ""] $s]
@@ -2437,7 +2486,7 @@ proc DonneCompositionDe {n {s ""}} {
 
 proc DonnePhysicoChimieDe {n {s ""}} {
     if {$s eq ""} {
-	set i [lsearch $::LNOrdali $n]
+	set i [lsearch -exact $::LNOrdali $n]
 	set s [lindex $::LSOrdali $i]
     }
     set s [string map [list "-" "" "Z" "" "X" "" "." ""] $s]
@@ -2560,7 +2609,7 @@ proc PIAuPH {AspN GluN CysN TyrN HisN LysN ArgN pH} {
 
 proc DonnePIDe {n {s ""}} {
     if {$s eq ""} {
-	set i [lsearch $::LNOrdali $n]
+	set i [lsearch -exact $::LNOrdali $n]
 	set s [lindex $::LSOrdali $i]
     }
 
@@ -2823,7 +2872,7 @@ proc CopyFullSequenceData {old new} {
     }
 
     # features
-    foreach k [array names TabSF "$old,*"] {
+    foreach k [array names TabSF "[MotifExact $old],*"] {
 	lassign [split $k ,] tmp key
 	set TabSF($new,$key) [set TabSF($k)]
     }
@@ -2854,7 +2903,7 @@ proc CopySequenceData {old new} {
     set TDesCompos(${new},pc) [set TDesCompos(${old},pc)]
 
     # Features
-    foreach k [array names TabSF "$old,*"] {
+    foreach k [array names TabSF "[MotifExact $old],*"] {
 	lassign [split $k ,] tmp key
 	set TabSF($new,$key) [set TabSF($k)]
     }
@@ -3306,8 +3355,8 @@ proc DefineGroupForNewSeq {Lseq aT} {
 
     foreach seq $Lseq {
 	set Lk {}
-	lappend Lk {*}[array names T "$seq,*"]
-	lappend Lk {*}[array names T "*,$seq"]
+	lappend Lk {*}[array names T "[MotifExact $seq],*"]
+	lappend Lk {*}[array names T "*,[MotifExact $seq]"]
 	set Lk [lsort -unique $Lk]
 	set pmax -1. ; set kmax ""
 	set ix [lsearch -exact $Lk "$seq,$seq"]
@@ -3683,10 +3732,10 @@ proc Reigen {} {
 proc ChangeSeqnmaeOfSeq {old new} {
     global SDG LNOrdali TEdit
 
-    set i [lsearch $LNOrdali $old]
+    set i [lsearch -exact $LNOrdali $old]
     lset LNOrdali $i $new
     set g $TDuGroupeDeLaSeq($old)
-    set i [lsearch $SDG($g) $old]
+    set i [lsearch -exact $SDG($g) $old]
     lset SDG($g) $i $new
 
     foreach t [info global "TD*"] {

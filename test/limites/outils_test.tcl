@@ -269,6 +269,27 @@ if {[catch {
 	set g [Ecrit $Tmp/cr.gff3 "##gff-version 3\na\[b\]c\t.\tAAA\t2\t5\t.\t.\t.\tcolor=red\n"]
 	Ferme; Ouvre $f
 	Cas "GFF3 pour une séquence au nom a\[b\]c" [list ReadRawFeatureFile $g] ok {info exists {::TabSF(a[b]c,AAA)}}
+	# mêmes noms dans chaque outil (arbre sans les parenthèses, voir J12), features gardées en XML et en ORD
+	set L {}; foreach {_ q} [Famille 5] n {a[b]c [x] a* q?n ac\\d} {lappend L $n $q}
+	set fc [Ecrit $Tmp/crochets.tfa [Tfa $L]]
+	foreach {tag cmd cond} [list \
+	    {Edit Seq. information, renommer} {ClearSelectionNoms; set ::PosInitNom 1.0; SelectNomSeq une 2.0; SequencesInformation; update; set ::TEdit(seqname) {z[1]}; CloseInfoSeq .infoseq; update} {expr {{z[1]} in [NomsAffichesTrim] || {z[1]} in [lmap {a b} [array get ::TDesSeqnames] {set b}]}} \
+	    {arbre} {ChangeMode arbres; SelectionneToutesColonnes; CalculeUnArbre; ChangeMode ordali} {expr {[llength $::Abr(Liste)] > 0}} \
+	    {conservation} {ChangeMode conservation; set ::Cons(Method) Threshold; set ::Cons(Title) essai; LanceCalculConservation; SauveConservation; QuitteModeConservation $::FrmBouton.cons} 1 \
+	    {éditeur} {ChangeMode seqlab; update
+		set Lw [list .]; while {$Lw ne {}} {set Lw [lassign $Lw w]; lappend Lw {*}[winfo children $w]; if {[string match *.frmsv.return $w]} {$w invoke; break}}
+		update} {expr {! [InSeqlabMode] && [QuelMode] in {ordali feature}}} \
+	    {Search du nom} {set ::SearchNom {a[b]}; ChercheNom} 1 \
+	    {Delete sequences} {ClearSelectionNoms; set ::PosInitNom 1.0; SelectNomSeq une 2.0; probe::answer tk_dialog 0; DeleteSequences} {expr {[llength [NomsAffichesTrim]] == 4}} \
+	] {
+	    Ferme; Ouvre $fc
+	    Cas "noms a\[b\]c : $tag" $cmd libre $cond
+	}
+	foreach f {XML ORD} {
+	    Ferme; Ouvre $fc
+	    W::fire [list ReadRawFeatureFile $g] 30000
+	    Cas "noms a\[b\]c : feature en $f" "SauveLAlignement $f $Tmp/cr2.[string tolower $f]; FermeFichier nosave; OuvrirFichierAlignementDansOrdali Unk $Tmp/cr2.[string tolower $f]" libre {info exists {::TabSF(a[b]c,AAA)}}
+	}
 	# conservation uniforme, alignement allongé par l'ajout, ORD
 	if {[Donnees identiques]} {
 	    Cas "identiques : conservation" {ChangeMode conservation; set ::Cons(Method) Threshold; set ::Cons(Title) essai; LanceCalculConservation; SauveConservation; QuitteModeConservation $::FrmBouton.cons} libre

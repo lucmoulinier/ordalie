@@ -3514,7 +3514,7 @@ proc CanvasDeChaine {args} {
     set NwOj(ListeFeat) "None"
     set nom [BonNomPDB "${mol}_$chn"]
     if {[info exists TabSF]} {
-	set Lf [array names TabSF "$nom,*"]
+	set Lf [array names TabSF "[MotifExact $nom],*"]
 	set Lt {} ; set wdt 10
 	if {$Lf != {} } {
 	    foreach e $Lf {

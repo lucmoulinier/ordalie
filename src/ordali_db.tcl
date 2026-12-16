@@ -606,7 +606,7 @@ proc CreeVue {} {
 	    foreach ft $Lft {
 		# ORD saved before the fix of the doubled conservation
 		# features : same element twice. Order kept.
-		foreach k [array names TabSF "*,$ft"] {
+		foreach k [array names TabSF "*,[MotifExact $ft]"] {
 		    set Lu {}
 		    foreach e $TabSF($k) {
 			if {! [info exists Vu($e)]} {
@@ -724,6 +724,11 @@ proc CreeVue {} {
 		}
 		set l $Nl
 		set lmx [lsort -unique -real $lmx]
+		# same score in all the columns, except the ones without
+		# score (longer alignment) : nothing to scale nor cluster
+		if {[llength $lmx] < 2} {
+		    continue
+		}
 		set min [lindex $lmx 0]
 		set max [lindex $lmx end]
 		set Lres {}
@@ -762,7 +767,7 @@ proc CreeVue {} {
 	    }
 
 	    if {[info exists ScoreMeth($ft,ListeGrps)]} {
-		if {[array names TabSF "*,$ft"] eq ""} {
+		if {[array names TabSF "*,[MotifExact $ft]"] eq ""} {
 		    CreeFeaturesMethod $ft
 		} else {
 		    # the feature items of the snapshot were read above :
@@ -1431,7 +1436,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 	    $db eval {insert into ln_snapshot_seqali values ($pk_snap, $pksi, $pos)}
 
 	    # remplit features a partir de TabSF
-	    if {! [info exists TabSF] || [set Lf [array names TabSF "${n},*"]] == {} } {
+	    if {! [info exists TabSF] || [set Lf [array names TabSF "[MotifExact ${n}],*"]] == {} } {
 		incr pos
 		continue
 	    }
@@ -1514,7 +1519,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 		}
 
 		# recupere index colonnes ayant 1 score
-		set Li [array names ScoreMeth ${ft},$g,*]
+		set Li [array names ScoreMeth "[MotifExact $ft,$g],*"]
 		if {$Li == {} } {continue}
 		set Lx {}
 		foreach v $Li {
@@ -1889,7 +1894,7 @@ proc EditeSeq {quoi} {
 	set Loff [lor $Lnow $Lold]
 	set Laof [LesAccessDesSeqali $Loff]
 	foreach n $Laof {
-	    lappend NomSeqSel "[expr {[lsearch $LNOrdali $n]+1}].0"
+	    lappend NomSeqSel "[expr {[lsearch -exact $LNOrdali $n]+1}].0"
 	}
 	TagNomsSelectionnes
     }
@@ -2312,7 +2317,7 @@ proc CopyFeaturesToDB {} {
 
 	set inom [$db eval {select pk_seqinfo from seqinfo where seqname=$n}]
 
-	foreach key [array names TabSF "${n},*"] {
+	foreach key [array names TabSF "[MotifExact ${n}],*"] {
 	    lassign [split $key ,] tmp feat
 	    set Linsert {}
 	    set Linsert_featali {}
@@ -2382,7 +2387,7 @@ proc MetAJourTableFeatures {{pkm ""}} {
 	    set chn [DonneChainDeAccessPDB $n]
 	}
 
-	foreach key [array names TabSF "${n},*"] {
+	foreach key [array names TabSF "[MotifExact ${n}],*"] {
 	    lassign [split $key ,] tmp feat
 
 	    set Linsert_seqfeat {}

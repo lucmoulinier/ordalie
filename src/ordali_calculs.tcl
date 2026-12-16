@@ -25,7 +25,7 @@ if {[llength [set Lf [lsearch -all -inline -regexp $ListeTypesDeFeatures "PFAM"]
 return
 }
 foreach f $Lf {
-set Lv [array names TabSF "*,$f"]
+set Lv [array names TabSF "*,[MotifExact $f]"]
 foreach v $Lv {
 set Le [set TabSF($v)]
 foreach e $Le {

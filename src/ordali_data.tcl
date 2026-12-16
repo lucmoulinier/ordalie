@@ -3394,7 +3394,7 @@ proc thydrom {} {
     InitHydrophobicityAA4
 
     set n "Rcyto_Ence.cuni"
-    set i [lsearch $LNOrdali $n]
+    set i [lsearch -exact $LNOrdali $n]
     set s [lindex $LSOrdali $i]
     set sum 0.0
     set naa 0

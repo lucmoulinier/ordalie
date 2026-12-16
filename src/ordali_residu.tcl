@@ -362,7 +362,7 @@ proc CreeFeaturesScore {idn g l1 l2} {
 	set tag2 "ConsGlob"
 	set c2 [$NomTextSeq tag cget ${tag2} -background]
     } else {
-	set i [lsearch $LNDG $g]
+	set i [lsearch -exact $LNDG $g]
 	set tag "CoulG$i"
     }
     set c [$NomTextSeq tag cget $tag -background]
@@ -454,7 +454,7 @@ proc LanceTests {fres ident {nomgrp ""}} {
 
     set IdG 0
     if {$nomgrp != ""} {
-	set IdG [lsearch $LNDG $nomgrp]
+	set IdG [lsearch -exact $LNDG $nomgrp]
 	incr IdG 2
     }
 
@@ -623,7 +623,7 @@ proc TraiteResultatClusteringTcl {Lres ident {nomgrp ""} {method "dpc"}} {
 
     set IdG 0
     if {$nomgrp ne ""} {
-	set IdG [lsearch $LNDG $nomgrp]
+	set IdG [lsearch -exact $LNDG $nomgrp]
 	incr IdG 2
     } else {
 	set ConsMeth(IdenGlob) {}
@@ -708,7 +708,7 @@ proc TraiteResultatClustering {fres ident {nomgrp ""} {method "dpc"}} {
 
     set IdG 0
     if {$nomgrp ne ""} {
-	set IdG [lsearch $LNDG $nomgrp]
+	set IdG [lsearch -exact $LNDG $nomgrp]
 	incr IdG 2
     } else {
 	set ConsMeth(IdenGlob) {}
@@ -815,7 +815,7 @@ proc LanceTestsPDB {Lres args} {
 
     set IdG 0
     if {$nomgrp ne ""} {
-	set IdG [lsearch $LNDG $nomgrp]
+	set IdG [lsearch -exact $LNDG $nomgrp]
 	incr IdG 2
     }
 

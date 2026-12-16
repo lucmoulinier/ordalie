@@ -424,7 +424,7 @@ proc PasteLesNomsSB {} {
     incr y
     foreach e $BufferSeq {
 	lassign $e n s
-	set Lx [lsearch -all $LNSeqlab $n]
+	set Lx [lsearch -exact -all $LNSeqlab $n]
 	if {[lindex $Lx 0] ne ""} {
 	    set nf 0
 	    if {[regexp "__" $n]} {
@@ -432,7 +432,7 @@ proc PasteLesNomsSB {} {
 	    } else {
 		set te $n
 	    }
-	    set Lx [lsearch -all -regexp $LNSeqlab $te]
+	    set Lx [lsearch -all -glob $LNSeqlab "*[MotifExact $te]*"]
 	    if {[lindex $Lx 0] ne ""} {
 		set nf [expr {$nf+[llength $Lx]}]
 		global LockSeqs
@@ -469,7 +469,7 @@ proc TagSeqsGroupees {} {
 	set Tcol "TC$t"
 	set Ls [set ListeSeqsGroupees($t)]
 	foreach s $Ls {
-	    set i [lsearch $LNSeqlab $s]
+	    set i [lsearch -exact $LNSeqlab $s]
 	    $NomNomSeq tag cell $Tcol $i,0
 	}
     }
@@ -632,7 +632,7 @@ proc PousseADroite {} {
 
     set Lseq [SeqsGroupeSeqlabDe $seqass]
     foreach s $Lseq {
-	set i [lsearch $LNSeqlab $s]
+	set i [lsearch -exact $LNSeqlab $s]
 	lappend LIxSeq $i
     }
 
@@ -687,7 +687,7 @@ proc PousseAGauche {} {
 
     set Lseq [SeqsGroupeSeqlabDe $seqass]
     foreach s $Lseq {
-	set i [lsearch $LNSeqlab $s]
+	set i [lsearch -exact $LNSeqlab $s]
 	lappend LIxSeq $i
     }
 
@@ -1133,7 +1133,7 @@ proc UpdateFeaturesPositions {LNref LSref LNnew LSnew} {
 	    continue
 	}
 
-	foreach elt [array names TabSF "${n},*"] {
+	foreach elt [array names TabSF "[MotifExact ${n}],*"] {
 	    set ftype [lindex [split $elt ,] 1]
 
 	    set newft {}
@@ -1193,7 +1193,7 @@ proc VerifieChangementSeqlab {LNSeqlab LSSTemp} {
 	    continue
 	}
 	
-	set in [lsearch $LNOrdali $n]
+	set in [lsearch -exact $LNOrdali $n]
 	if {$in == -1} {
 	    continue
 	}
@@ -1390,7 +1390,7 @@ proc AjouteDesGaps {{idp ""} {nb 1}} {
 
     set Lseq [SeqsGroupeSeqlabDe $seqass]
     foreach s $Lseq {
-	lappend LIxSeq [lsearch $LNSeqlab $s]
+	lappend LIxSeq [lsearch -exact $LNSeqlab $s]
     }
 
     AjouteDesGapsATous end $nb
@@ -1468,7 +1468,7 @@ proc DetruitSeqlabGroup {g} {
     set Lixun {}
     set Ltags {}
     foreach s $ListeSeqsGroupees($g) {
-	set ix [lsearch $LNSeqlab $s]
+	set ix [lsearch -exact $LNSeqlab $s]
 	lappend Lixun $ix
 	set y [expr {$ix+1}]
 	lappend Ltags $y.0 $y.end
@@ -1667,7 +1667,7 @@ proc DegroupeLesSequences {} {
 	set c -1
 	foreach g [array names ListeSeqsGroupees] {
 	    if {$seqass in [set ListeSeqsGroupees($g)]} {
-		set c [lsearch [set ListeSeqsGroupees($g)] $seqass]
+		set c [lsearch -exact [set ListeSeqsGroupees($g)] $seqass]
 		break
 	    }
 	}
@@ -1798,7 +1798,7 @@ proc AfficheGroupesDansSeqlab {} {
 	incr P
 
 	foreach s [set SDG($g)] {
-	    set i [lsearch $LNSeqlab $s]
+	    set i [lsearch -exact $LNSeqlab $s]
 	    set y [expr {$i+1}]
 	    set dmpT  [$NomTextSeq dump -tag $y.0 $y.0 lineend]
 	    set LtagT [TagsDuDump $dmpT]

@@ -448,7 +448,7 @@ proc BarcodeDrawPfam {} {
     foreach lane $DS(Lanes) {
 	lassign $lane n Ls
 	foreach nom $Ls {
-	    foreach k [array names TabSF "$nom,PFAM*"] {
+	    foreach k [array names TabSF "[MotifExact $nom],PFAM*"] {
 		foreach e $TabSF($k) {
 		    DecortiqueUneFeature $e d f c tmp note
 		    lassign [BarcodeTraitePfam $note] Id tx

@@ -880,7 +880,7 @@ proc CalculeLesPCI {{d ""} {f ""} {Lseq1 ""} {Lseq2 ""} {Reset 0}} {
     } else {
 	foreach s1 $Lseq1 {
 	    lappend LNSqDep $s1
-	    set iseq1 [lsearch $PLesNoms $s1]
+	    set iseq1 [lsearch -exact $PLesNoms $s1]
 	    lappend LLgsDep [lindex $PLesLong $iseq1]
 	    lappend LSeqDep [lindex $PLesSeqs $iseq1]
 	}
@@ -889,7 +889,7 @@ proc CalculeLesPCI {{d ""} {f ""} {Lseq1 ""} {Lseq2 ""} {Reset 0}} {
     if {$Lseq2 ne ""} {
 	foreach s2 $Lseq2 {
 	    lappend LNSqArr $s2
-	    set iseq2 [lsearch $PLesNoms $s2]
+	    set iseq2 [lsearch -exact $PLesNoms $s2]
 	    lappend LLgsArr [lindex $PLesLong $iseq2]
 	    lappend LSeqArr [lindex $PLesSeqs $iseq2]
 	}
@@ -1118,11 +1118,11 @@ proc Equivalence {seq} {
     global LNOrdali
 
     set test [string toupper $seq]
-    set Idx [lsearch $LNOrdali $test]
+    set Idx [lsearch -exact $LNOrdali $test]
     if {$Idx != -1} {return $Idx}
 
     set test [string tolower $seq]
-    set Idx [lsearch $LNOrdali $test]
+    set Idx [lsearch -exact $LNOrdali $test]
     if {$Idx != -1} {return $Idx}
 
     FaireLire "Error ! No associated sequence !"
@@ -1741,9 +1741,12 @@ proc DetecteTypeFichier {file} {
 
     set type ""
     set Ll [LesLignesDuFichier $file]
-    set i 0
-    while {[set l [string trim [lindex $Ll $i]]] eq ""} {
-	incr i
+    # first line not empty (there may be none)
+    set l ""
+    foreach l $Ll {
+	if {[set l [string trim $l]] ne ""} {
+	    break
+	}
     }
     set l [string tolower $l]
     switch -regexp $l {
@@ -3211,7 +3214,7 @@ proc LabelText {base {args {}}} {
 proc DonneLongueurDe {n} {
     global LNOrdali LSOrdali
 
-    set i [lsearch $LNOrdali $n]
+    set i [lsearch -exact $LNOrdali $n]
     if {$i == -1} {return -1}
     set s [lindex $LSOrdali $i]
     regsub -all -- {\-| |\.|Z} $s "" tmp
@@ -4006,7 +4009,7 @@ proc LanceIdentityProfile {} {
 	    set o [open $file w]
 	    set g [lindex $Lgrp 0]
 	    set Li {}
-	    foreach e [array names ScoreMeth "$f,$g,*"] {
+	    foreach e [array names ScoreMeth "[MotifExact $f,$g],*"] {
 		lappend Li [lindex [split $e ,] 2]
 	    }
 	    set Li [lsort -unique -integer $Li]
@@ -4030,7 +4033,7 @@ proc LanceIdentityProfile {} {
 	foreach g $Lgrp {
 	    puts $file "$g"
 	    puts $file "[string repeat - [string length $g]]"
-	    foreach n [lsort -dictionary [array names ScoreMeth "$f,${g},*"]] {
+	    foreach n [lsort -dictionary [array names ScoreMeth "[MotifExact $f,${g}],*"]] {
 		lassign [split $n ,] nf ng ni
 		puts $file "$ni [set ScoreMeth($n)]"
 	    }

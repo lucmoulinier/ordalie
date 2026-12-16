@@ -25,6 +25,9 @@ if {[catch {
 	if {$k eq "colgap"} {set a [Attendus $Contenu(colgap)]} else {set a [Attendus $Contenu($k)]}
 	foreach f {TFA MSF ALN XML ORD} {
 	    if {! [Donnees $k]} continue
+	    # Z est écrit comme un gap dans ces formats : voulu
+	    set a2 $a
+	    if {$k eq "inconnus" && $f in {TFA ALN XML}} {set a2 [lmap x $a {expr {[string match {x[0-9]} $x] ? $x : [string map {Z .} $x]}}]}
 	    set e [string tolower $f]
 	    set s [file join [file dirname [Present $k]] "sauve $k.$e"]
 	    file delete $s
@@ -35,8 +38,8 @@ if {[catch {
 	    set r [Ouvre $s]
 	    if {[Err $r] || ! [Ouvert]} {V "$k en $f : rouvert" 0 [Bref $r]; continue}
 	    set m [Memoire]
-	    set diff [lmap {n x} $m {na sa} $a {expr {$n eq $na && $x eq $sa ? [continue] : "$na [string range $sa 0 20] -> $n [string range $x 0 20]"}}]
-	    V "$k en $f : relu à l'identique" {$m eq $a} [lrange $diff 0 2]
+	    set diff [lmap {n x} $m {na sa} $a2 {expr {$n eq $na && $x eq $sa ? [continue] : "$na [string range $sa 0 20] -> $n [string range $x 0 20]"}}]
+	    V "$k en $f : relu à l'identique" {$m eq $a2} [lrange $diff 0 2]
 	}
     }
     }
@@ -52,6 +55,18 @@ if {[catch {
 	set r [Ouvre [Present s4]]
 	if {[string match "*Close the current*" [Dialogues $r]]} {W::fire {FermeFichier nosave} 60000; set r [Ouvre [Present s4]]}
 	V "$k : le fichier suivant s'ouvre" {! [Err $r] && [Ouvert] && [Memoire] eq [Attendus $Contenu(s4)]} [Bref $r]
+    }
+    # sans extension connue, et sans aucune ligne remplie (boucle sans fin dans DetecteTypeFichier)
+    Ferme
+    set r [Ouvre [Ecrit $Tmp/blanc.inconnu "\n\n  \n"]]
+    V "blanc sans extension : sans erreur Tcl" {! [Err $r]} [Bref $r]
+    V "blanc sans extension : pas d'attente restée ouverte" {! [Attente] && ! [Q {winfo exists .wroom}]}
+    # noms accentués : affichés sans accent, gardés en mémoire, retrouvés par Search
+    if {[Donnees accents]} {
+	V "accents : affichés sans accent" {[lsearch -all -inline [Q {lmap n [$::NomNomSeq output all] {string trim $n}}] e?] eq {e1 e2 e3}} [Q {$::NomNomSeq output all}]
+	V "accents : noms gardés" {[Q {lsearch -all -inline $::LNOrdali \u00e9*}] eq "\u00e91 \u00e92 \u00e93"} [Q {set ::LNOrdali}]
+	set r [W::fire {set ::SearchNom "\u00e92"; ChercheNom} 20000]
+	V "accents : Search du nom" {! [Err $r]} [Bref $r]
     }
     # illisible, absent, dossier
     set f [Ecrit $Tmp/illisible.tfa [Tfa $Contenu(s4)]]; file attributes $f -permissions 0000

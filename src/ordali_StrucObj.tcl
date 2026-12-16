@@ -3718,7 +3718,7 @@ proc SetupPDBObject {} {
 	    # the sequences of the structures are usually left
 	    # out of the computation (Defauts(PDBDansPilier)) :
 	    # take the columns given to another sequence
-	    set Lk [array names TabSF "*,$f"]
+	    set Lk [array names TabSF "*,[MotifExact $f]"]
 	    if {! [string match "Cons*" $f] || $Lk eq {}} {return}
 	    set Lfeat [set TabSF([lindex $Lk 0])]
 	}

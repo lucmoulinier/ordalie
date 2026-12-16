@@ -43,7 +43,7 @@ proc Donnees {k} {
 proc Bref {r} {
     set t ""
     if {[dict get $r state] ne "done"} {append t "BLOQUE dans [lrange [dict get $r stack] end-3 end] ; "}
-    if {[dict exists $r errorInfo]} {append t "[string range [string map {\n { | }} [dict get $r errorInfo]] 0 260] ; "}
+    if {[dict exists $r errorInfo]} {append t "[string range [string map {\n { | }} [dict get $r errorInfo]] 0 [expr {[info exists ::env(LONG)] ? 4000 : 260}]] ; "}
     if {[dict exists $r bgerrors]} {append t "erreur de fond [dict get $r bgerrors] ; "}
     append t "messages : [string range [Dialogues $r] 0 200]"
 }

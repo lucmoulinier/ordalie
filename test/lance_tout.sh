@@ -53,7 +53,8 @@ un() {  # un <instance> <fichier|étiquette|argument>
     v=OK
     if [ $rc = 3 ] || grep -aq '^NONTESTE' "$RES/$id.log"; then v="NON TESTE"
     elif [ $rc != 0 ] || grep -aqE '^FAIL' "$RES/$id.log" || grep -aqE 'Failed[[:space:]]+[1-9]' "$RES/$id.log"; then v=ECHEC
-    elif ! grep -aqE 'BILAN|Passed' "$RES/$id.log"; then v=ECHEC; echo "FAIL pas de bilan : test interrompu" >> "$RES/$id.log"; fi
+    elif ! grep -aqE 'BILAN|Passed' "$RES/$id.log"; then v=ECHEC; echo "FAIL pas de bilan : test interrompu" >> "$RES/$id.log"
+    elif ! grep -aqE '^ *OK|Passed[[:space:]]+[1-9]|\[ OK \]' "$RES/$id.log"; then v=ECHEC; echo "FAIL aucun contrôle exécuté" >> "$RES/$id.log"; fi
     echo "$v" > "$RES/$id.verdict"
     printf '%-10s %-45s %5d s  %s\n' "$v" "$id" $(($(date +%s)-t0)) "$(grep -acE '^OK' "$RES/$id.log") contrôles"
     [ "$v" = ECHEC ] && grep -aE '^FAIL' "$RES/$id.log" | cut -c1-250 | head -8 | sed 's/^/           /'

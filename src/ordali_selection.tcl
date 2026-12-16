@@ -612,7 +612,7 @@ proc PoseUneMarque {pos {what "all"}} {
 	if {$n eq ""} {
 	    continue
 	}
-	set i [expr {[lsearch $LNOrdali $n] + 1}]
+	set i [expr {[lsearch -exact $LNOrdali $n] + 1}]
 	lappend Ly $i.$x1 $i.$x2
     }
     if {$Ly != {}} {

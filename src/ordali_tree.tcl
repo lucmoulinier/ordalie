@@ -134,10 +134,10 @@ proc NormaliseTable {aT} {
     global FeuilleRef
     upvar $aT T
 
-    foreach e [array names T "*,$FeuilleRef"] {
+    foreach e [array names T "*,[MotifExact $FeuilleRef]"] {
 	if {! [set T($e)]} {
 	    set k [join [lrange [split $e ","] 0 end-1] ","]
-	    foreach r [array names T "$k,*"] {
+	    foreach r [array names T "[MotifExact $k],*"] {
 		set T($r) [expr {! [set T($r)]}]
 	    }
 	}
@@ -962,7 +962,7 @@ proc RerootNode {AId} {
 
     set id [$PAD find withtag current]
     set Ln [$t attr IdRer]
-    set i [lsearch $Ln $id]
+    set i [lsearch -exact $Ln $id]
     set n [lindex $Ln [expr {$i - 1}]]
 
     set a [NouveauRoot $t $n]
@@ -1033,7 +1033,7 @@ proc SwapNode {AId} {
 
     set id [$PAD find withtag current]
     set Ln [$t attr IdRot]
-    set i [lsearch $Ln $id]
+    set i [lsearch -exact $Ln $id]
     set n [lindex $Ln $i-1]
     if {$n eq "root"} {
 	return
@@ -1084,7 +1084,7 @@ proc DetruitArbre {{AId ""}} {
     } else {
 	trace remove variable Abr($AId,TypeTree) write {SwitchTypeTree $AId}
 	set Le $AId
-	set i [lsearch $Abr(Liste) $AId]
+	set i [lsearch -exact $Abr(Liste) $AId]
 	set Abr(Liste) [lreplace $Abr(Liste) $i $i]
 	if {$Abr(Liste) == {}} {
 	    unset Abr(Liste)
@@ -1093,7 +1093,7 @@ proc DetruitArbre {{AId ""}} {
 
     foreach e $Le {
 	set t [set Abr(Arbre,$e)]
-	set i [lsearch [set Abr(ListeArbres)] $t]
+	set i [lsearch -exact [set Abr(ListeArbres)] $t]
 	set Abr(ListeArbres) [lreplace [set Abr(ListeArbres)] $i $i]
 	catch {array unset Abr "Arbre,$AId"}
 	catch {array unset Abr "$AId,*"}
@@ -5093,7 +5093,7 @@ proc ModeTagLeaf {{n1 ""} {n2 ""} {op ""}} {
 	}
 	set n [set Abr($AId,LeafSel)]
 	set Abr(LeafSelOld) $n
-	set idx [lsearch $Abr($AId,LSeq) $n]
+	set idx [lsearch -exact $Abr($AId,LSeq) $n]
 	set n [lindex $Abr($AId,LSeqOri) $idx]
 
 	set Id [$PAD find withtag "Rfeuille-$n"]
