@@ -38,6 +38,7 @@ if {! [info exists OrdaliDejaSource] || ! $OrdaliDejaSource} {
 		    ordali_pdb.tcl \
 		    ordali_preferences.tcl \
 		    ordali_print.tcl \
+		    ordali_projet.tcl \
 		    ordali_residu.tcl \
 		    ordali_sdp.tcl \
 		    ordali_selection.tcl \

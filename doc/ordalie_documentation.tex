@@ -719,7 +719,7 @@ The following settings control the tree computation process:
     \item \textbf{With PDB seq}: Includes PDB sequences in the computation. By default, Ordalie excludes them as they are typically redundant with existing sequences in the instance.
     \item \textbf{Pairwise / Global}: Defines the gap removal strategy. \textit{Pairwise} (checked) excludes gaps on a per-pair basis during distance calculation. \textit{Global} (unchecked) uses only complete columns (without any gaps) for the entire computation.
     \item \textbf{Load Tree file}: imports and displays an external tree file in \textbf{Newick} format. Leaf identifiers must match the sequence names present in the instance. Imported trees have no bootstrap values.
-    \item \textbf{Bootstrap tree}: when checked, Ordalie performs \textit{N} bootstrap replicates, \textit{N} being typed in the entry box next to the check button (default 1000, standard value for publication).
+    \item \textbf{Bootstrap tree}: when checked, Ordalie performs \textit{N} bootstrap replicates, \textit{N} being typed in the entry box next to the check button (an integer from 1 to 10000, default 1000, standard value for publication).
 \end{itemize}
 
 \paraluc{Draw / Return}
@@ -1572,6 +1572,8 @@ Launches the Ordalie documentation in a web browser, redirecting to the official
 Besides the graphical application, Ordalie provides five small programs that perform a single task from the command line: \texttt{msainfo}, \texttt{msaconvert}, \texttt{msacut}, \texttt{viewtree} and \texttt{viewpdb}. They are not separate executables: on Linux and MacOS, the installation script creates links with these names to the Ordalie executable (in the same \texttt{bin} directory as the \texttt{ordalie} link), and Ordalie runs the program whose name it was launched with. \texttt{msainfo}, \texttt{msaconvert} and \texttt{msacut} work without any window and exit when finished, so they can be used in scripts or pipelines; \texttt{viewtree} and \texttt{viewpdb} open a window.
 
 The input alignment is always the first argument. Its format is deduced from its extension (\texttt{.xml}/\texttt{.macsim}, \texttt{.tfa}/\texttt{.fasta}, \texttt{.msf}, \texttt{.aln}, \texttt{.ord}), or detected from its content. The other arguments are key/value pairs, separated by spaces, in any order.
+
+File names containing spaces must be written between quotes. When an error occurs (missing file, unknown format, output file that can not be written), a message is displayed and the exit code of the program is 1; it is 0 otherwise.
 
 \attention{An ORD file holds several instances (alignments). With an ORD input file, \texttt{msainfo}, \texttt{msaconvert} and \texttt{msacut} require the key \texttt{-instance <n>}, \texttt{<n>} being either the number of the instance in the instance list (1 is the \textit{Original alignment}) or its label (\texttt{I5} for example). The full name of an instance can not be given, since the command line is split on spaces. A wrong value prints the list of the instances of the file. With any other file, \texttt{-instance} is ignored.}
 

@@ -3945,7 +3945,7 @@ proc FinNewObj {quoi} {
 	set mol $NwOj(Mol)
 	set pdb "::$mol"
 	if {! $NwOj(Edit)} {
-	    if {[ObjectAlreadyExists $NwOj(Obj)]} {
+	    if {[ObjectAlreadyExists $pdb $NwOj(Obj)]} {
 		FaireLire "This object already exists !\nPlease give an other name !"
 
 		return

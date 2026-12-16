@@ -100,6 +100,43 @@ file copy $Src "$Tmp/avec espace/mon ali.tfa"
 lassign [Lance 60 msaconvert "$Tmp/avec espace/mon ali.tfa" -format aln -outfile $Tmp/esp.aln] c s
 V "chemin avec des espaces" {[file exists $Tmp/esp.aln]} "code $c ; $s"
 
+foreach {p args sortie} [list msaconvert {{avec espace/mon ali.tfa} -format=tfa -outfile {avec espace/sor tie.tfa}} "avec espace/sor tie.tfa" \
+    msacut {{avec espace/mon ali.tfa} -frompos 1 -topos end -outfile = {avec espace/cut a=b.tfa}} "avec espace/cut a=b.tfa"] {
+    lassign [Lance 60 $p {*}$args] c s
+    V "$p, entrée et sortie avec espaces et =" {$c == 0 && [file exists $Tmp/$sortie] && [LitTfa $Tmp/$sortie] eq [SansVides $D]} "code $c ; $s"
+}
+lassign [Lance 60 msainfo "avec espace/mon ali.tfa" -type seq -format text -outfile "avec espace/info a.txt"] c s
+V "msainfo, espaces" {$c == 0 && [file exists "$Tmp/avec espace/info a.txt"]} "code $c ; $s"
+foreach f {tfa msf aln xml ord} {
+    lassign [Lance 60 msaconvert d.tfa -format $f -outfile $Tmp/absent/x.$f] c s
+    V "msaconvert, $f impossible à écrire : message et code d'erreur" {$c == 1 && [string match "*can not be written*" $s] && [SansErreur $s]} "code $c ; $s"
+}
+foreach {p args} {msainfo {nexiste.tfa -type all} msainfo {d.tfa -type all -format pdf} msainfo {d.tfa -format text} viewtree nexiste.ph msacut {nexiste.tfa -frompos 1 -topos 2}} {
+    lassign [Lance 60 $p {*}$args] c s
+    V "$p $args : code d'erreur" {$c == 1 && [SansErreur $s]} "code $c ; $s"
+}
+
+puts "=== ordalie project <dossier>"
+# messages notés au lieu d'attendre OK ; chemin relatif avec un espace
+Ecrit $Tmp/projet.tcl {
+    rename source source0
+    proc source args {uplevel 1 [list source0 {*}$args]; if {[string match *ordali_source.tcl $args]} {proc ::FaireLire {m args} {puts "MESSAGE [string map {\n { }} $m]"}}}
+    set argv [list project "mon projet"]; set argc 2; set argv0 $env(ORDALIDIR)/src/ordali.tcl
+    source0 $argv0
+    puts "BOUTONS [lmap c [winfo children .opjt.ffiles] {$c cget -text}]"
+    CreateSummaryProject
+    exit
+}
+file mkdir "$Tmp/mon projet"
+file copy $Src "$Tmp/mon projet/d un.tfa"
+Ecrit "$Tmp/mon projet/note.txt" "bonjour\n"
+foreach fois {création réouverture} {
+    catch {exec timeout 150 $Wish $Tmp/projet.tcl < /dev/null 2>@1} s
+    V "projet, $fois" {[string match "*BOUTONS {d un}*" $s] && [SansErreur $s] && [string match "*MESSAGE*note.txt*" $s] == ($fois eq "création")} $s
+    V "projet, $fois : ORD et résumé écrits" {[file exists "$Tmp/mon projet/ord/d un.ord"] && [file exists "$Tmp/mon projet/Web/d un.html"]}
+    file delete "$Tmp/mon projet/Web/d un.html"
+}
+
 puts "=== msainfo"
 foreach fmt {text html} {
     set f $Tmp/info.$fmt

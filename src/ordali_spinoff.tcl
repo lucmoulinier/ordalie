@@ -365,13 +365,13 @@ proc MSAInfoOptions {Largs} {
     set fileIn [lindex $Largs 0]
     if {! [file exists $fileIn]} {
 	puts "\nError !\nFile >$fileIn< does not exist !\n"
-	exit
+	exit 1
     }
     set Largs [lrange $Largs 1 end]
     if {[llength $Largs] % 2} {
 	puts "\nError !\nThere should be an even number of arguments after the file name !\n"
 	MSAInfoHelp
-	exit
+	exit 1
     }
 
     # output formats of OutputTLog (ordali_tlog.tcl) : HTML and Text
@@ -386,7 +386,7 @@ proc MSAInfoOptions {Largs} {
 		    "text" {set format "Text"}
 		    default {
 			puts "\nError !\nBad output format value >$v< !\nShould be html or text.\n"
-			exit
+			exit 1
 		    }
 		}
 	    }
@@ -404,7 +404,7 @@ proc MSAInfoOptions {Largs} {
 	    default {
 		puts "\nKey >$k< ignored !\n"
 		MSAInfoHelp
-		exit
+		exit 1
 	    }
 	}
     }
@@ -416,7 +416,7 @@ proc MSAInfoOptions {Largs} {
     if {$Lval =={}} {
 	puts "\nError !\nNo >-type< key !\n"
 	MSAInfoHelp
-	exit
+	exit 1
     }
     if {$Lval eq "all"} {
 	set Lval $Llogs
@@ -438,7 +438,7 @@ proc MSAInfoOptions {Largs} {
     if {$Logs2Do == {}} {
 	puts "\nWarning! No info requested !"
 	MSAInfoHelp
-	exit
+	exit 1
     }
 
     #set ::env(ORDALIEONWEB) 1
@@ -447,9 +447,9 @@ proc MSAInfoOptions {Largs} {
     LesDefauts Exit 1
     LesDefauts DownloadPDB dont
     
-    set AExecuter "MSAInfo $format $outfile"
+    set AExecuter [list MSAInfo $format $outfile]
 
-    return $fileIn
+    return [list $fileIn]
 }
     
     
@@ -492,29 +492,28 @@ lappend LnewLogs $log
 }
 
 
-proc ViewTreeHelp {} {
+proc ViewTreeHelp {{code 0}} {
 	puts "\nUsage :\nviewtree <filename>\n"
 
-    exit
+    exit $code
 }
 
 
 proc ViewTreeOptions {Lopts} {
     global AExecuter
 
-    if {$Lopts == {} || [llength $Lopts] > 1} {
-	ViewTreeHelp
-	exit
+    if {[llength $Lopts] != 1} {
+	ViewTreeHelp [expr {$Lopts != {}}]
     }
 
     set fileIn [lindex $Lopts 0]
     if {! [file exists $fileIn]} {
 	puts "\nError !\nFile >$fileIn< does not exist !\n"
-	exit
+	exit 1
     }
 
     #set AExecuter "Botanique $fileIn"
-    set AExecuter "LoadUnArbre $fileIn"
+    set AExecuter [list LoadUnArbre $fileIn]
 
     return ""
 }
@@ -540,7 +539,7 @@ proc ViewPDBOptions {Lopts} {
 	exit
     }
     
-    set AExecuter "ViewPDB $Lopts"
+    set AExecuter [list ViewPDB {*}$Lopts]
 
     return ""
 }
@@ -633,35 +632,33 @@ proc MSACutOptions {Lopts} {
 
     set AExecuter [list MSACut $relative $format $outfile]
 
-    return $fileIn
+    return [list $fileIn]
 }
 
 
 proc MSAConvertOptions {Largs} {
-    if {$Largs eq ""} {
+    if {$Largs eq "" || [string tolower [lindex $Largs 0]] in {help -help -h}} {
 	MSAConvertHelp
-
-	exit
     }
     
     set fileIn [lindex $Largs 0]
     if {! [file exists $fileIn]} {
 	puts "\nError !\nFile '$fileIn' does not exists !\n"
 
-	exit
+	exit 1
     }
     set Largs [lrange $Largs 1 end]
     if {[llength $Largs] == 0} {
 	puts "\nError !\nToo few arguments !\n"
-	MSAConvertHelp
+	MSAConvertHelp 1
 
-	exit
+	exit 1
     }
     if {[llength $Largs] % 2} {
 	puts "\nError !\nWrong number of arguments !\n"
-	MSAConvertHelp
+	MSAConvertHelp 1
 
-	exit
+	exit 1
     }
     set Lpar [list $fileIn]
     set format ""
@@ -673,7 +670,7 @@ proc MSAConvertOptions {Largs} {
 		if {$v ni {tfa fasta fa msf macsim macsims xml aln ord}} {
 		    puts "\nError !\nBad format ! Should be one of tfa, fasta, fa, macsim, macsims, xml, aln, msf, ord.\n"
 
-		    exit
+		    exit 1
 		}
 		# aliases : SauveLAlignement only knows TFA, XML, MSF, ALN
 		# and ORD (fasta or macsim wrote nothing)
@@ -696,9 +693,9 @@ proc MSAConvertOptions {Largs} {
     }
     if {$format eq ""} {
 	puts "\nError !\nYou must specify an output file format !\n"
-	MSAConvertHelp
+	MSAConvertHelp 1
 
-	exit
+	exit 1
     }
 
     if {$fileOut eq ""} {
@@ -710,7 +707,7 @@ proc MSAConvertOptions {Largs} {
 }
 
 
-proc MSAConvertHelp {} {
+proc MSAConvertHelp {{code 0}} {
     puts "\nUsage :\nmsaconvert <input-file> -format <format> ?-output <output-file>? ?-instance <n>?\n"
     puts "msaconvert converts a MSA specified by <input-file> into another format specified by the -format option. Available formats are :"
     puts "\t- tfa, fasta, fa : fasta format"
@@ -724,7 +721,7 @@ proc MSAConvertHelp {} {
     puts "If the key -output is not specified, the output file will have the same name as the input file with an extension corresponding to the required format."
     puts ""
 
-    exit
+    exit $code
 }
 
 
@@ -793,6 +790,17 @@ proc SpinoffPuts {msg} {
 }
 
 
+# -convert and msaconvert : the exit code tells whether the file was written
+proc ConvertitAlignement {format outfile} {
+    if {! [SauveLAlignement $format $outfile]} {
+	SpinoffPuts "\nError !\nNo file written !\n"
+	exit 1
+    }
+
+    return
+}
+
+
 proc SpinoffChoisitInstance {} {
     if {! [info exists ::SpinoffInstance] || $::SpinoffInstance eq ""} {
 	return
@@ -829,8 +837,8 @@ proc SpinoffChoisitInstance {} {
 }
 
 proc InterpreteArgv0 {{Ligne ""}} {
-    regsub -all { +} [string trim $Ligne] " " Ligne
-    set Largs [split $Ligne " "]
+    # Ligne : list of the arguments
+    set Largs $Ligne
 
     set prog [NomDuProgramme]
     switch $prog {

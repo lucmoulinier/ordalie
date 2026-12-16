@@ -536,6 +536,17 @@ proc SauveLAlignement {{format ""} {outFile ""}} {
 	}
 	set AliOutputFile $outfile 
     }
+    if {! [FichierInscriptible $AliOutputFile]} {
+	set Msg "Error !\nThe file >$AliOutputFile< can not be written ! Check the directory and its permissions.\nThe alignment has not been saved."
+	if {[ModeI]} {
+	    FaireLire $Msg
+	} else {
+	    # FaireLire says nothing in batch mode
+	    SpinoffPuts $Msg
+	}
+	VueEditee $Edite
+	return 0
+    }
     switch $AliOutputFormat {
 	"FenetreMSF" {CreeLAlignementDeLaFenetre $AliOutputFile}
 	"MSF"        {CreeLeMSF $AliOutputFile}

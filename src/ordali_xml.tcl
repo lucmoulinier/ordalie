@@ -610,6 +610,88 @@ proc DonneTabFeatureDuRsf {aTab} {
 }
 
 
+proc PropageFeaturesXML {aTab Lall Lgrp} {
+    # Lall, Lgrp : {name type feature ...}, features with target="all"
+    # or "group". The copies stand in the same columns as the original
+    # (as with AjouteItemsDeFeatures). Most files already have the
+    # feature in each sequence : it is not added twice.
+    global LNOrdali Sequences TDuGroupeDesSeqs LesSeqsDuGroupe
+    upvar $aTab tbf
+
+    set Lpro {}
+    foreach {n type ft} $Lall {
+	lappend Lpro $n $type $ft ""
+    }
+    foreach {n type ft} $Lgrp {
+	lappend Lpro $n $type $ft $TDuGroupeDesSeqs($n)
+    }
+
+    array set Deja {}
+    array set Fait {}
+    foreach {n type ft grp} $Lpro {
+	DecortiqueUneFeature $ft d f col sco note csys
+	if {$csys eq "local"} {
+	    # columns, from 0
+	    set d [Ccode_DonnePosSG $Sequences($n) [expr {$d-1}]]
+	    set f [Ccode_DonnePosSG $Sequences($n) [expr {$f-1}]]
+	} else {
+	    incr d -1
+	    incr f -1
+	}
+
+	set k [list $type $grp $d $f $col $sco $note $csys]
+	if {[info exists Fait($k)]} {
+	    continue
+	}
+	set Fait($k) 1
+
+	if {$grp eq ""} {
+	    set Ldest $LNOrdali
+	} else {
+	    set Ldest $LesSeqsDuGroupe($grp)
+	}
+	foreach s $Ldest {
+	    if {[string trim $s] eq "" || $s eq $n || ! [info exists Sequences($s)]} {
+		continue
+	    }
+
+	    # local coordinates if the sequence has a residue at both ends
+	    set cs $csys
+	    set ds [expr {$d+1}]
+	    set fs [expr {$f+1}]
+	    if {$csys eq "local"} {
+		set sq $Sequences($s)
+		if {[string index $sq $d] in {"." ""} || [string index $sq $f] in {"." ""}} {
+		    set cs "global"
+		} else {
+		    set ds [string length [string map {"." ""} [string range $sq 0 $d]]]
+		    set fs [string length [string map {"." ""} [string range $sq 0 $f]]]
+		}
+	    }
+
+	    # features already there
+	    if {! [info exists Deja($s,$type)]} {
+		set Deja($s,$type) 1
+		if {[info exists tbf($s,$type)]} {
+		    foreach x $tbf($s,$type) {
+			DecortiqueUneFeature $x xd xf xc xs xn xy
+			set Deja([list $s $type $xd $xf $xc $xs $xn $xy]) 1
+		    }
+		}
+	    }
+	    set k [list $s $type $ds $fs $col $sco $note $cs]
+	    if {[info exists Deja($k)]} {
+		continue
+	    }
+	    set Deja($k) 1
+	    lappend tbf($s,$type) [list fstart $ds fstop $fs fcolor $col fscore $sco fnote $note fcsys $cs target "seq"]
+	}
+    }
+
+    return
+}
+
+
 proc DonneTabFeature {aTab} {
     global ListeTypesDeFeatures Defauts LNOrdali LSOrdali TDuGroupeDesSeqs LesSeqsDuGroupe
     upvar $aTab tbf
@@ -697,31 +779,8 @@ proc DonneTabFeature {aTab} {
 
     set ListeTypesDeFeatures [lsort -unique $ListeTypesDeFeatures]
 
-    # propagete some feature to all seqs
-    if {$Lall != {}} {
-	foreach {n type ft} $Lall {
-	    foreach nseq $LNOrdali {
-		if {$nseq eq ""} {continue}
-		if {$n eq $nseq} {continue}
-		
-		lappend tbf($nseq,$type) $nl
-	    }
-	}
-    }
-
-    # propagate some features to the group of seqs
-    if {$Lgrp != {} } {
-	foreach {n type ft} $Lgrp {
-	    set grp [set TDuGroupeDesSeqs($n)]
-	    foreach ns $LesSeqsDuGroupe($grp) {
-		if {$n eq $ns} {
-		    continue
-		}
-		
-		lappend tbf($ns,$type) $ft
-	    }
-	}
-    }
+    # propagate some features to all seqs, or to those of the group
+    PropageFeaturesXML tbf $Lall $Lgrp
 
     return
 }

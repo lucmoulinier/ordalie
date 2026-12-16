@@ -9879,7 +9879,7 @@ proc LanceOrdali {{behave slave} {aNomFenetreOrdali ""}} {
     set fileIn [LoadingAlignement]
     if {$fileIn  == 0} {
 	# initialisation problem
-	exit
+	exit 1
     }
     
     if {[set Defauts(PreCompute)]} {

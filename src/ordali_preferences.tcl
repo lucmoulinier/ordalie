@@ -1158,6 +1158,12 @@ proc ValeursDefautsPreferences {} {
 }
 
 
+proc BonPasDeDefilement {v} {
+    # lines or columns scrolled by the mouse wheel
+    return [regexp {^\s*[1-9]\d{0,2}\s*$} $v]
+}
+
+
 proc TerminatePreferences {w what} {
     global Couleurs Defauts CoulTmp TmpDef TmpMap LesItems PrfListe FrmPref OldPrf
 
@@ -1200,6 +1206,13 @@ proc TerminatePreferences {w what} {
 	    if {! [string is integer -strict $s] || $s < 0} {
 		FaireLire "Error !\nThe number of sequences up to which identity pairs are automatically computed\nmust be a positive integer (Sequences page)."
 		return
+	    }
+	    foreach {k quoi} {DeltaYScroll Vertical DeltaXScroll Horizontal} {
+		if {! [BonPasDeDefilement $TmpDef($k)]} {
+		    FaireLire "Error !\n$quoi scrolling must be an integer between 1 and 999 (General page)."
+		    return
+		}
+		set TmpDef($k) [string trim $TmpDef($k)]
 	    }
 	    set TmpDef(SeuilPCI) [expr {int($s)}]
 	    TracesFontePrf remove

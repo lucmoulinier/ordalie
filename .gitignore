@@ -73,6 +73,7 @@ Thumbs.db
 !/src/ordali_pdb.tcl
 !/src/ordali_preferences.tcl
 !/src/ordali_print.tcl
+!/src/ordali_projet.tcl
 !/src/ordali_residu.tcl
 !/src/ordali_sdp.tcl
 !/src/ordali_selection.tcl

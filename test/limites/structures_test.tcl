@@ -61,7 +61,7 @@ if {[catch {
     }
     Partie 2 "Objets 3D" {
 	set Courant $Ord; Ferme; Ouvre $Ord
-	foreach {tag nom att} [list vide "" refus blancs "   " refus objname objname refus chiffre 1 ok chiffres 12345 ok accents "été" ok apostrophe "l'objet" ok espaces "un deux" ok accolade "a\x7bb" ok mot_sql select ok long [string repeat o 300] ok tiret - ok doublon select refus] {
+	foreach {tag nom att} [list vide "" refus blancs "   " refus objname objname refus chiffre 1 ok chiffres 12345 ok accents "été" ok apostrophe "l'objet" ok espaces "un deux" ok accolade "a\x7bb" ok mot_sql select ok long [string repeat o 300] ok tiret - ok doublon select refus doublon_casse SeLect refus] {
 	    if {! [Q {winfo exists .ordogl}]} {
 		W::fire {probe::answer tk_messageBox ok; VisualiseStructure} 120000
 		for {set i 0} {$i < 100 && ! [Q {winfo exists .ordogl}]} {incr i} {after 200}

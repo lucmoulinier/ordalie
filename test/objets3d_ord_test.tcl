@@ -120,7 +120,7 @@ V "orib : toujours là" {"obj_orib" in [W::ask "$m1 _ListeObjets"]}
 V "ocat : édition gardée" {[W::ask [list Etat $m2 obj_ocat]] eq $EditOcat}
 F "nouvel objet après réouverture" [list Fait $m1 oneuf 3 red 3 red]
 V "nouvel objet : présent" {"obj_oneuf" in [W::ask "$m1 _ListeObjets"]}
-F "objet déjà existant refusé proprement" [list ObjectAlreadyExists orib]
+V "objet déjà existant reconnu, casse comprise" {[W::ask "list \[ObjectAlreadyExists $m1 orib\] \[ObjectAlreadyExists $m1 ORIB\] \[ObjectAlreadyExists $m1 autre\]"] eq {1 1 0}}
 Stop
 
 # --- 4. ORD existants

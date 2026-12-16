@@ -946,11 +946,7 @@ proc RunOrdali {{OGlob ""}} {
     CreeLesConservesGlobaux
     CreeLesPoints
     CreeLesRBJOVVSurFondGris
-    if {[regexp "ord" [set Defauts(TypeDeGroupesACreer)]]} {
-	ColorieAlignement
-    } else {
-	ColorieAlignementSecator
-    }
+    ColorieAlignementSecator
     set ft [CreeFeaturesOrdali $OGlob]
     StockScoreOrdali $ft
     AppliqueFeature $ft

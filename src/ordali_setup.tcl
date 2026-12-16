@@ -1153,6 +1153,10 @@ proc LitOrdalieDefauts {fin} {
     lappend Lok CouleursCons MappingProt MappingDNA
     foreach {k v} [lrange $Lkv 2 end] {
 	if {$k in $Lok} {
+	    # wrong value saved by an older version
+	    if {$k in {DeltaXScroll DeltaYScroll} && ! [BonPasDeDefilement $v]} {
+		continue
+	    }
 	    set Defauts($k) $v
 	}
     }

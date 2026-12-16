@@ -4833,9 +4833,10 @@ proc NoAtomicDeNomPDB {aname} {
 }
 
 
-proc ObjectAlreadyExists {obj} {
-    set obj [BonObjName $obj]
-    return [expr {$obj in [GetTables]}]
+proc ObjectAlreadyExists {mol obj} {
+    # The objects of a structure are tables of its own database :
+    # SQL table names do not depend on the case
+    return [expr {[lsearch -exact -nocase [$mol _ListeObjets] [BonObjName $obj]] != -1}]
 }
 
 

@@ -31,6 +31,67 @@ proc CreateTitleFont {} {
 }
 
 
+proc FichierInscriptible {f} {
+    # Can the file f be written ? Its content, if any, is not changed.
+    set existe [file exists $f]
+    if {[file isdirectory $f] || [catch {close [open $f a]}]} {
+	return 0
+    }
+    if {! $existe} {
+	file delete -- $f
+    }
+
+    return 1
+}
+
+
+# Text files written under Windows may start with a UTF-8 mark (BOM),
+# read as one character, or three if the system encoding is not UTF-8.
+proc SansBOM {texte} {
+    foreach m [list "\uFEFF" "\u00EF\u00BB\u00BF"] {
+	if {[string equal -length [string length $m] $m $texte]} {
+	    return [string range $texte [string length $m] end]
+	}
+    }
+
+    return $texte
+}
+
+
+# These two replace those of Gscope : same reading, without the BOM
+proc ContenuDuFichier {fic} {
+    set f [open $fic r]
+    set l [read -nonewline $f]
+    close $f
+
+    return [SansBOM $l]
+}
+
+
+proc LesLignesDuFichier {{Fichier {}}} {
+    if {$Fichier eq ""} {
+	return {}
+    }
+    if {[regexp -nocase {https?\://|ftp\://} $Fichier]} {
+	set LesLignes [split [HttpCopy $Fichier] "\n"]
+    } elseif {[regexp {\.gz$} $Fichier]} {
+	set LesLignes [split [exec zcat $Fichier] "\n"]
+    } else {
+	set LesLignes {}
+	set f [open $Fichier r]
+	while {[gets $f Ligne] >= 0} {
+	    lappend LesLignes $Ligne
+	}
+	close $f
+    }
+    if {$LesLignes ne {}} {
+	lset LesLignes 0 [SansBOM [lindex $LesLignes 0]]
+    }
+
+    return $LesLignes
+}
+
+
 proc CheckOpen {f} {
     if {[catch {set o [open $f w]}]} {
 	if {[ModeI]} {
@@ -1330,30 +1391,33 @@ proc FermeFichier {{DoSave "nosave"}} {
 }
 
 
-proc DonneListeCleValeur {options} {
-    # take argument list and return a list with 
-    # key-value pairs in all cases
-
-    if {! [llength $options]} {
-	return {}
-    }
-
-    regsub -all { +} [string trim $options] " " options
-    set Le [split $options]
-    set tmp {}
-    set Lkv [lindex $Le 0]
-    foreach e [lrange $Le 1 end] {
-	if {[string index $e 0] eq "-"} {
-	    lappend Lkv $tmp
-	    set tmp {}
-	    lappend Lkv $e
+proc SepareClesEgales {Largs} {
+    # -key=value, -key= value, -key =value, -key = value : the '=' is
+    # removed. The other arguments (file names ...) are left as they are.
+    set L {}
+    set ApresCle 0
+    foreach a $Largs {
+	if {$ApresCle && [string index $a 0] eq "="} {
+	    set a [string range $a 1 end]
+	    if {$a eq ""} {
+		continue
+	    }
+	}
+	set ApresCle 0
+	if {[regexp {^-[A-Za-z]\w*$} $a]} {
+	    set ApresCle 1
+	    lappend L $a
+	} elseif {[regexp {^(-[A-Za-z]\w*)=(.*)$} $a tmp k v]} {
+	    lappend L $k
+	    if {$v ne ""} {
+		lappend L $v
+	    }
 	} else {
-	    lappend tmp $e
+	    lappend L $a
 	}
     }
-    lappend Lkv $tmp
 
-    return $Lkv
+    return $L
 }
 
 
@@ -1364,7 +1428,7 @@ proc ReordonneOptions {opts} {
     if {$ix > -1} {
 	set v [lindex $opts $ix+1]
 	set opts [lreplace $opts $ix $ix+1]
-	set opts [concat "-outfile" $v $opts]
+	set opts [linsert $opts 0 "-outfile" $v]
     }
 
     return $opts
@@ -1377,11 +1441,10 @@ proc InterpreteLaLigneDeCommande {Ligne} {
     set AExecuter ""
     set APutser ""
     
-    # Pour Julie, enleve les = au cas ou ...
-    set Ligne [string map {= " "} $Ligne]
-    regsub -all { +} $Ligne " " Ligne
-    set Ligne [string trim $Ligne]
-    
+    # Ligne is the list of the arguments ($argv) : it must stay a
+    # list, a file name may have spaces
+    set Ligne [SepareClesEgales $Ligne]
+
     set Ligne [InterpreteArgv0 $Ligne]    
 
     if {$Defauts(ShowOrdalieHeader)} {
@@ -1398,8 +1461,14 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 	return
     }
 
-    set Arg1 [lindex [split $Ligne " "] 0]
-    set Val1 [lindex [split $Ligne " "] 1]
+    set Arg1 [lindex $Ligne 0]
+    set Val1 [lindex $Ligne 1]
+    # admin, puts, exe : a command and its arguments, or the whole
+    # command between quotes
+    set Commande [lrange $Ligne 1 end]
+    if {[llength $Commande] == 1} {
+	set Commande [lindex $Commande 0]
+    }
 
     #####################
     # ADMIN Ordali :
@@ -1407,7 +1476,7 @@ proc InterpreteLaLigneDeCommande {Ligne} {
     # On ne load ni packages tcl ou tk.
     # On execute et puis exit
     if {$Arg1 eq "admin"} {
-	puts [eval {*}[lrange [split $Ligne " "] 1 end]]
+	puts [eval $Commande]
 
 	exit
     }
@@ -1419,7 +1488,7 @@ proc InterpreteLaLigneDeCommande {Ligne} {
     if {$Arg1 eq "puts"} {
 	package require Tk
 	ChangeTkOptions
-	set reponse [eval {*}[lrange [split $Ligne " "] 1 end]]
+	set reponse [eval $Commande]
 	TaisToi 0
 	puts $reponse
 
@@ -1430,7 +1499,7 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 	LesDefauts Mode batch
 	LoadTclPackages
 
-	eval {*}[lrange [split $Ligne " "] 1 end]
+	eval $Commande
 
 	return "dansexe"
     }
@@ -1470,22 +1539,21 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 	}
 
 	if {$type ne ""} {
-	    set Ligne "-$type $Ligne"
+	    set Ligne [linsert $Ligne 0 "-$type"]
 	}
     }
     
     # bad argument
     # at this point, all arguments should start with 
     # a '-' character
-    if {[string index $Ligne 0] ne "-"} {
-	FaireLire "\"$Ligne\" is not recognized or does not exists !"
+    if {[string index [lindex $Ligne 0] 0] ne "-"} {
+	FaireLire "\"[join $Ligne]\" is not recognized or does not exists !"
 
 	return
     }
 
     # Traite les arguments. Sont maintenant tous sous
     # forme de paire cle-valeur
-    set Liste [DonneListeCleValeur $Ligne]
     set Liste [ReordonneOptions $Ligne]
     set ix 0 
     foreach {e v} $Liste {
@@ -1501,7 +1569,8 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 		    append AExecuter " ; "
 		}
 		append AExecuter $v
-		set extra [string trim [join [lrange $Liste $ix+2 end]]]
+		# (an argument with spaces stays one argument)
+		set extra [string trim [join [lmap x [lrange $Liste $ix+2 end] {expr {[regexp {\s} $x] ? [list $x] : $x}}]]]
 		if {$extra ne ""} {
 		    append AExecuter " $extra"
 		}
@@ -1511,9 +1580,6 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 	    }
 	    "-selnom" {
 		LesDefauts SelectionNom $v
-	    }
-	    "-time" {
-		LeTempsDesProcs
 	    }
 	    "-showss" {
 		LesDefauts AffSS $v
@@ -1593,9 +1659,10 @@ proc InterpreteLaLigneDeCommande {Ligne} {
 		LesDefauts Mode Batch
 		LesDefauts Exit 1
 		if {! [info exists outfile] || $outfile eq ""} {
-		    set outfile JLeSauvveAs
+		    # next to the input file
+		    set outfile [file rootname $Arg1].[string tolower $v]
 		}
-		set AExecuter "SauveLAlignement $fmt $outfile"
+		set AExecuter [list ConvertitAlignement $fmt $outfile]
 	    }
 	    "-project" {
 		LesDefauts InProject 1
