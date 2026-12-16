@@ -190,7 +190,13 @@ proc ChargeAlignement {fic} {
 	    DecortiqueUnXml2 $fic
 	}
 	"TFA" {
-	    DecortiqueUnTFA $fic LNOrdali Sequences
+	    DecortiqueUnTFA $fic LNOrdali Sequences Infos
+	    # told by WarningsDesSeqs
+	    foreach {k v} {"Sans nom" SansNom "Sans residu" Vides} {
+		if {$Infos($v) != {}} {
+		    set ::Warn($k) $Infos($v)
+		}
+	    }
 	}
 	"ALN" {
 	    DecortiqueUnALN $fic LNOrdali Sequences
@@ -752,7 +758,10 @@ proc PreComputeAddSequenceFile {} {
     set file $TAddS(SeqFileIn)
     set LNTank {}
     if {[EstLeBonFormat $file TFA]} {
-	DecortiqueUnTFA $file LNTank TTank
+	DecortiqueUnTFA $file LNTank TTank Infos [NomsPris]
+	set LSTank $Infos(Seqs)
+	set TAddS(SansNom) $Infos(SansNom)
+	set TAddS(Vides)   $Infos(Vides)
     } elseif {[EstLeBonFormat $file ALN]} {
 	DecortiqueUnALN $file LNTank TTank
     } elseif {[EstLeBonFormat $file MSF]} {
@@ -769,10 +778,13 @@ proc PreComputeAddSequenceFile {} {
 	return 0
     }
 
+    if {! [info exists LSTank]} {
+	set LSTank [lmap n $LNTank {set TTank($n)}]
+    }
+
     set LNAddSeq {}
     set LSAddSeq {}
-    foreach n $LNTank {
-	set s $TTank($n)
+    foreach n $LNTank s $LSTank {
 	set nogap [string map {" " "" "~" "" "-" "" "." ""} $s]
 	if {! [string length $nogap]} {
 	    FaireLire "You have empty sequences !\n>$n< will be left out !"
@@ -935,6 +947,8 @@ proc ComputeAddSeqs {seqType what} {
 
     set LNAddSeq {}
     set LSAddSeq {}
+    set Lmemes {}
+    set Lrenom {}
     foreach n $LNTank s $LSTank {
 	# If <n> is an access uniprot, take its seqname counterpart
 	if {[info exists TAc($n)]} {
@@ -942,12 +956,30 @@ proc ComputeAddSeqs {seqType what} {
 	}
 	# the same sequence may be in another instance : its name and
 	# its information are taken again
-	set n [PrepareNouvelleSequence [string trim $n] $s [expr {$seqType eq "database"}]]
+	# (not if it has just been prepared : its information would be lost)
+	set n [string trim $n]
+	if {$n ni $LNAddSeq} {
+	    set n [PrepareNouvelleSequence $n $s [expr {$seqType eq "database"}]]
+	}
 	# (names as they are displayed, or will be saved)
 	set Lpris [concat [NomsPris] $LNAddSeq]
 	if {$n in $Lpris} {
 	    # sequence already exists
-	    switch $TAddS(CopySkip) {
+	    # "skip" is for the names of the alignment. When the name is
+	    # twice in what is added, the second one is left out only if
+	    # it is the same sequence
+	    set CopySkip $TAddS(CopySkip)
+	    set nOri ""
+	    if {$CopySkip == 1 && $n in $LNAddSeq} {
+		set m {" " "" "." "" "-" "" "~" ""}
+		if {[string equal -nocase [string map $m $SAddSeq($n)] [string map $m $s]]} {
+		    lappend Lmemes $n
+		} else {
+		    set CopySkip 0
+		    set nOri $n
+		}
+	    }
+	    switch $CopySkip {
 		1 {
 		    continue
 		}
@@ -959,6 +991,9 @@ proc ComputeAddSeqs {seqType what} {
 		    }
 		    set n "${n}__$pi"
 		    OublieSequence $n
+		    if {$nOri ne ""} {
+			lappend Lrenom "$nOri -> $n"
+		    }
 		    }
 	    }
 	}
@@ -968,10 +1003,23 @@ proc ComputeAddSeqs {seqType what} {
 	lappend LSAddSeq $s
     }
 
+    # what the user has to know, told when everything is done
+    set LMsg {}
+    foreach {L Msg} [list \
+	[expr {[info exists TAddS(SansNom)] ? $TAddS(SansNom) : {}}] "Sequences without name in the file. They have been named :" \
+	[expr {[info exists TAddS(Vides)]   ? $TAddS(Vides)   : {}}] "Names without sequence in the file, left out :" \
+	$Lrenom "Different sequences with the same name. They have been renamed :" \
+	[lsort -unique $Lmemes] "Sequences given several times, added only once :"] {
+	if {$L != {}} {
+	    lappend LMsg "$Msg\n[join $L "\n"]"
+	}
+    }
+    set LMsg [join $LMsg "\n\n"]
+
     # no sequences to add
     if {$LNAddSeq == {} } {
 	FaireLaSuite
-	FaireLire "There are no sequences to be added."
+	FaireLire [string trim "There are no sequences to be added.\n\n$LMsg"]
 	unset TAddS
 	return 0
     }
@@ -1133,6 +1181,9 @@ proc ComputeAddSeqs {seqType what} {
     VueEditee 1
 
     FaireLaSuite
+    if {$LMsg ne ""} {
+	FaireLire $LMsg
+    }
 
     return
 }

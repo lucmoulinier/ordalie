@@ -276,8 +276,17 @@ proc DecortiqueUnALN {file aNom aSeq} {
 }
 
 
-proc DecortiqueUnTFA {file aNom aSeq} {
+proc DecortiqueUnTFA {file aNom aSeq {aInfos ""} {Lpris {}}} {
+    # A sequence without name is named Unnamed_<i>, a name which is
+    # neither in the file nor in Lpris.
+    # Infos(Seqs)    : sequences in the order of Nom (Seq has only the
+    #                  last one of those having the same name)
+    # Infos(SansNom) : names given here
+    # Infos(Vides)   : names without sequence, left out
     upvar $aNom Nom $aSeq Seq
+    if {$aInfos ne ""} {
+	upvar $aInfos Infos
+    }
     
     if {[file exists $file]} {
 	set Lignes [LesLignesDuFichier $file]
@@ -289,8 +298,10 @@ proc DecortiqueUnTFA {file aNom aSeq} {
     }
     lappend Lignes ">"
 
-    set n 0
-    set Nom {}
+    set Lnom {}
+    set Lseq {}
+    set Infos(SansNom) {}
+    set Infos(Vides) {}
     set laseq ""
     set lenom ""
     foreach l $Lignes {
@@ -299,13 +310,13 @@ proc DecortiqueUnTFA {file aNom aSeq} {
 	    continue
 	}
 	if {[string index $l 0] eq ">"} {
+	    set lenom [BonAccess $lenom]
 	    if {$laseq ne ""} {
-		set laseq [BonneSequencePourAlignement $laseq]
-		set lenom [BonAccess $lenom]
-		lappend Nom $lenom
-		set Seq($lenom) $laseq
+		lappend Lnom $lenom
+		lappend Lseq [BonneSequencePourAlignement $laseq]
 		set laseq ""
-		incr n
+	    } elseif {$lenom ne ""} {
+		lappend Infos(Vides) $lenom
 	    }
 
 	    set l [string trim [string range $l 1 end]]
@@ -321,7 +332,23 @@ proc DecortiqueUnTFA {file aNom aSeq} {
 	}
     }
 
-    return $n
+    set Nom {}
+    set i 0
+    foreach n $Lnom s $Lseq {
+	if {$n eq ""} {
+	    incr i
+	    while {"Unnamed_$i" in $Lnom || "Unnamed_$i" in $Lpris} {
+		incr i
+	    }
+	    set n "Unnamed_$i"
+	    lappend Infos(SansNom) $n
+	}
+	lappend Nom $n
+	set Seq($n) $s
+    }
+    set Infos(Seqs) $Lseq
+
+    return [llength $Nom]
 }
 
 
@@ -1953,6 +1980,8 @@ proc InitSequences {} {
 
     # traite AA bizarres (Seleno Cysteine, B et Z)
     TraiteAABizarres
+    # (before the computations, which need the final residues)
+    DemandeSelenoCysteines
 
     # Info generales sur alignement
     set NombreDeSequences [expr {[llength $LNOrdali] - 1}]
@@ -2025,20 +2054,21 @@ proc WarningsDesSeqs {} {
 		AuLog @text "There are unknown amino acids (O) in the sequence of :\n[join [set Warn(O)] ","]\nSome computations won't be available !"
 		AuLog @end
 	    }
-	    "U" {
-		if {[ModeI]} {
-		    set choix [tk_dialog .uwarn "Warning" "There are seleno-cysteins (U) residues in the sequence of :\n[join [set Warn(U)] ","]\nSome computations won't be available if you keep them.\nDo you want to replace them with C (Cys) ?" "" 0 " Yes " " No "]
-		} else {
-		    set choix 1
-		}
+	    "Sans nom" {
+		# (a key with a space can not be the name of a sequence)
+		set Msg "Some sequences have no name in the file.\nThey have been named :\n[join [set Warn($e)] ", "]"
+		AvertitOuverture $Msg
 		AuLog @begin warning
-		AuLog @title Warning : seleno-cystein amino acids
-		if {$choix} {
-		    ChangeSelenoC2C
-		    AuLog @text "There are seleno-cystein amino acids (U) in the sequence of :\n[join [set Warn(U)] ","]\nThey have been replaced by cysteins (C)"
-		} else {
-		    AuLog @text "There are seleno-cystein amino acids (U) in the sequence of :\n[join [set Warn(U)] ","]\nSome computations won't be available !"
-		}
+		AuLog @title Warning : sequences without name
+		AuLog @text $Msg
+		AuLog @end
+	    }
+	    "Sans residu" {
+		set Msg "The following names have no sequence in the file :\n[join [set Warn($e)] ", "]\nThey have been left out."
+		AvertitOuverture $Msg
+		AuLog @begin warning
+		AuLog @title Warning : names without sequence
+		AuLog @text $Msg
 		AuLog @end
 	    }
 	    "Numbers" {
@@ -2069,17 +2099,50 @@ proc WarningsDesSeqs {} {
 }
 
 
-proc ChangeSelenoC2C {} {
-    global LNOrdali LSOrdali Sequences
+proc DemandeSelenoCysteines {} {
+    # proteins with seleno-cysteins (U) : keep them, or replace them by C
+    global Warn
 
-    set LSOrdali {}
-    foreach n $LNOrdali {
-	if {[string trim $n] eq ""} {continue}
-	set s [set Sequences($n)]
-	set s [string map [list U C] $s]
-	lappend LSOrdali $s
-	set Sequences($n) $s
+    if {! [info exists Warn(U)]} {
+	return
     }
+
+    # tk_dialog returns the index of the button : 0 is Yes.
+    # They are replaced in batch mode
+    set choix 0
+    if {[ModeI]} {
+	set choix [tk_dialog .uwarn "Warning" "There are seleno-cysteins (U) residues in the sequence of :\n[join $Warn(U) ","]\nSome computations won't be available if you keep them.\nDo you want to replace them with C (Cys) ?" "" 0 " Yes " " No "]
+    }
+
+    AuLog @begin warning
+    AuLog @title Warning : seleno-cystein amino acids
+    if {$choix == 0} {
+	AuLog @text "There are seleno-cystein amino acids (U) in the sequence of :\n[join $Warn(U) ","]\nThey have been replaced by cysteins (C)"
+	ChangeSelenoC2C $Warn(U)
+    } else {
+	AuLog @text "There are seleno-cystein amino acids (U) in the sequence of :\n[join $Warn(U) ","]\nSome computations won't be available !"
+    }
+    AuLog @end
+
+    return
+}
+
+
+proc ChangeSelenoC2C {Lnoms} {
+    # U -> C in these sequences only : U is a base in RNA
+    global LNOrdali LSOrdali Sequences Warn
+
+    foreach n $Lnoms {
+	set Sequences($n) [string map [list U C] $Sequences($n)]
+	unset -nocomplain Warn($n)
+    }
+    unset -nocomplain Warn(U)
+
+    # (empty names are group separators)
+    set LSOrdali [lmap n $LNOrdali {expr {[string trim $n] eq "" ? "" : $Sequences($n)}}]
+
+    # they may have other unusual residues
+    TraiteAABizarres
 
     return
 }
@@ -2102,6 +2165,12 @@ proc TraiteAABizarres {{force 0}} {
 	set s [set Sequences($n)]
 	if {! [info exists Warn($n)] || $force} {
 	    set val 0
+	    # DNA or RNA : U and B are bases, not amino acids. No message,
+	    # but the computations made for proteins remain unavailable
+	    if {[regexp {[BU]} $s] && [DefinitTypeSeq [string map {"." "" "-" ""} $s]] eq "DNA"} {
+		set Warn($n) 1
+		continue
+	    }
 	    switch -regexp $s {
 		{B} {
 		    set val 1

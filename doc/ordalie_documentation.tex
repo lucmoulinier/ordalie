@@ -1464,7 +1464,7 @@ A dedicated window appears based on the selection to collect the necessary param
 After specifying the source, the user should define the following settings:
 \begin{itemize}
     \item \textbf{Alignment}: Choose whether the added sequences should be automatically aligned using MAFFT against the existing instance sequences.
-    \item \textbf{Duplicates}: Choose whether to discard duplicate sequences or create copies. In the case of duplicates, the new sequence names will be suffixed with \texttt{\_\_<n>}, where \texttt{<n>} represents the copy number.
+    \item \textbf{Duplicates}: Choose whether to discard duplicate sequences or create copies. In the case of duplicates, the new sequence names will be suffixed with \texttt{\_\_<n>}, where \texttt{<n>} represents the copy number. If the same name is given to different sequences in the added file, the second one is always kept and renamed in this way. Sequences without a name in a FASTA file are named \texttt{Unnamed\_<n>}. A message reports these changes.
     \item \textbf{Insertion Point}: Specify whether to append sequences at the bottom of the instance, insert them immediately after a specific sequence (selected via a dropdown menu), or cluster them based on sequence identity (available only if the sequences are being aligned).
 \end{itemize}
 
