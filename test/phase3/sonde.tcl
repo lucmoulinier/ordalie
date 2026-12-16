@@ -94,6 +94,50 @@ proc ::P3::Invariants {} {
 	    # chargés qu'à l'ouverture du viewer, LoadObjFromDB)
 	}
     }
+    # I9 : identité des séquences (ordali_supprseq.tcl) : noms uniques, tables TD* = séquences de l'instance,
+    # chacune liée à sa fiche de la base ; rien d'une séquence absente une fois l'instance enregistrée
+    if {! [InSeqlabMode] && [array exists ::PkSeqinfo]} {
+	set m [MacCourant]
+	foreach {sqn pk acc} [$::db eval {select sa.seqname, si.pk_seqinfo, si.access from ln_snapshot_seqali l
+	    join seqali sa on sa.pk_seqali=l.pk_seqali join seqinfo si on si.pk_seqinfo=sa.pk_seqinfo where l.pk_snap=$m}] {
+	    if {[info exists Fiche($sqn)]} {lappend V "I9 $sqn deux fois dans l'instance (base)"}
+	    set Fiche($sqn) [list $pk $acc]
+	}
+	set Lsqn {}
+	foreach n $Noms {
+	    set Ici($n) 1
+	    if {! [info exists ::TDesSeqnames($n)]} {lappend V "I9 $n sans TDesSeqnames"; continue}
+	    lappend Lsqn $::TDesSeqnames($n)
+	    if {! [VueEditee]} {
+		set sqn $::TDesSeqnames($n)
+		if {! [info exists ::PkSeqinfo($n)] || ! [info exists Fiche($sqn)]} {lappend V "I9 $n sans fiche"; continue}
+		if {[lrange $::PkSeqinfo($n) 0 1] ne [list [lindex $Fiche($sqn) 0] $sqn]} {lappend V "I9 $n : fiche $::PkSeqinfo($n), base $Fiche($sqn)"}
+		if {[lindex $::PkSeqinfo($n) 2] && $::TDesAccess($n) ne [lindex $Fiche($sqn) 1]} {lappend V "I9 $n : accession $::TDesAccess($n), base [lindex $Fiche($sqn) 1]"}
+	    }
+	}
+	if {[llength [lsort -unique $Lsqn]] != [llength $Noms]} {lappend V "I9 noms de séquences non uniques"}
+	if {! [VueEditee]} {
+	    foreach n [array names ::TDesSeqnames] {
+		if {! [info exists Ici($n)]} {lappend V "I9 $n hors de l'instance encore dans TDesSeqnames"}
+	    }
+	    if {[array exists ::SeqsSupprimees]} {lappend V "I9 suppressions en attente dans une instance enregistrée"}
+	    if {[$::db eval {select count(*) from ln_snapshot_seqali where pk_snap=$m}] != [llength $Noms]} {lappend V "I9 nombre de séquences différent dans la base"}
+	}
+	if {[array exists ::SeqsSupprimees] && [info exists ::SeqsSupprimees(noms)]} {
+	    foreach n $::SeqsSupprimees(noms) {
+		if {! [info exists Ici($n)] && [llength [array names ::TabSF "$n,*"]]} {lappend V "I9 features de $n supprimée"}
+	    }
+	}
+	# arbres : feuilles supprimées hors de la liste de choix
+	if {[info exists ::Abr(Liste)]} {
+	    foreach a $::Abr(Liste) {
+		if {! [info exists ::Abr($a,Supprimees)]} continue
+		foreach n $::Abr($a,Supprimees) {
+		    if {$n in $::Abr($a,LSeq)} {lappend V "I9 arbre $a : $n supprimée et encore proposée"}
+		}
+	    }
+	}
+    }
     return $V
 }
 

@@ -2807,6 +2807,7 @@ proc DetruitInfoSeqs {} {
     global {*}[info globals "TD*"]
 
     unset -nocomplain {*}[info globals "TD*"]
+    EffaceLesEnregistrements
     update
 
     return
@@ -2869,6 +2870,7 @@ proc InitInfoArrays {} {
 	unset -nocomplain $t
 	array set $t {}
     }
+    EffaceLesEnregistrements
 
     return
 }

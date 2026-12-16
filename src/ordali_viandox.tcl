@@ -12,8 +12,11 @@ proc QuitteViandox {} {
     trace remove variable ::AtomePique write ProcessMeasureDistance
 
     # We only delete display lists
-    foreach mold [StrucDuViewer] {
-	set nom [DonneIdDeAccessPDB $mold]
+    # (also of the structures removed by "Delete sequences")
+    foreach nom [expr {[info exists pgl(ToutesMol)] ? $pgl(ToutesMol) : [lmap e [StrucDuViewer] {DonneIdDeAccessPDB $e}]}] {
+	if {"::$nom" ni [info class instances Structure]} {
+	    continue
+	}
 	foreach o [$nom _ListeObjets] {
 	    $nom _dellist $o
 	}
@@ -122,6 +125,7 @@ proc AfficheDansViandox {} {
     # the viewer is bound to the current instance
     set pgl(Mac) [MacCourant]
     set pgl(StrucAVoir) $StrucAVoir
+    set pgl(Ouverture) [clock microseconds]
 
     # default objects are then created only for the chains without them
     LoadObjFromDB
@@ -133,6 +137,11 @@ proc AfficheDansViandox {} {
 	lappend Liste3dMol [DonneIdDeAccessPDB $e]
     }
     set Liste3dMol [lsort -unique $Liste3dMol]
+    set pgl(ToutesMol) $Liste3dMol
+    # objects of the chains which are not in this instance
+    foreach nom $Liste3dMol {
+	CalculeObjetsCaches $nom
+    }
 
     set cx 0. ; set cy 0. ; set cz 0.
     set zmin 999999. ; set zmax -999999.
@@ -2022,6 +2031,11 @@ proc AddFObj {nom} {
     destroy {*}$Lb
     foreach objI [$nom _ListeObjets] {
 	if {$objI eq "Index"} {continue}
+	# chain which is not in the instance of the viewer
+	if {[ObjetCacheDansViewer $nom $objI]} {
+	    $nom ObjetOff $objI
+	    continue
+	}
 	incr c
 
 	if {[$nom _EtatDeObjet $objI]} {
@@ -2115,6 +2129,7 @@ proc UpdateMol3dObjets {n1 n2 op} {
     set lob [[set $n1] _ListeObjets]
     set ListeMol3dObjets {}
     foreach o $lob {
+	if {[ObjetCacheDansViewer [set $n1] $o]} {continue}
 	lappend ListeMol3dObjets [string range $o 4 end]
     }
     set Obj3dCou ""

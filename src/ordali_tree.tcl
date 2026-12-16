@@ -613,6 +613,7 @@ proc PeintParClusters {AId} {
     lassign [GroupesDeLArbre $AId] LNDG LSDG
     array set SDG $LSDG
     if {[llength [array names SDG]] <= 1} {
+	GriseFeuillesSupprimees $AId
 	return
     }
 
@@ -650,7 +651,18 @@ proc PeintParClusters {AId} {
 	}
     }
 
+    GriseFeuillesSupprimees $AId
+
     return
+}
+
+
+proc PhylumDeLaFeuille {AId n} {
+    # life domain of a leaf, in the instance of the tree
+    if {! [info exists ::Abr($AId,Mac)] || ($::Abr($AId,Mac) == [MacDesInfos] && ! [FeuilleSupprimee $AId $n])} {
+	return [PhylumDeLaSequence $n]
+    }
+    return [NomDuPhylum [InfoFeuille $AId $n "Phylum"]]
 }
 
 
@@ -666,7 +678,12 @@ proc PhylumDeLaSequence {n} {
     if {! [info exists TDesPhylum($n)]} {
 	return ""
     }
-    set d [string totitle [string trim $TDesPhylum($n)]]
+    return [NomDuPhylum $TDesPhylum($n)]
+}
+
+
+proc NomDuPhylum {d} {
+    set d [string totitle [string trim $d]]
     if {$d eq "Prokaryota"} {
 	set d "Bacteria"
     }
@@ -684,7 +701,7 @@ proc ArbreAPhylum {AId} {
 
     set t $Abr(Arbre,$AId)
     foreach {n v} [$t attr name -nodes [$t leaves]] {
-	if {[PhylumDeLaSequence $v] ne ""} {
+	if {[PhylumDeLaFeuille $AId $v] ne ""} {
 	    return 1
 	}
     }
@@ -740,7 +757,7 @@ proc PeintParPhylum {AId} {
     foreach {n v} $Ln {
 	set d ""
 	if {$Abr($AId,Phylum)} {
-	    set d [PhylumDeLaSequence $v]
+	    set d [PhylumDeLaFeuille $AId $v]
 	}
 	if {$d ne ""} {
 	    set f $Defauts(Fg$d)
@@ -754,6 +771,7 @@ proc PeintParPhylum {AId} {
 	}
 	$PAD itemconfig [$PAD find withtag "Rfeuille-$v"] -fill $b
     }
+    GriseFeuillesSupprimees $AId
 
     return
 }
@@ -2156,7 +2174,7 @@ proc CoordsNom {AId n x y} {
 
 
 proc NomAffiche {AId n} {
-    global Abr TDesOrganismes TDesBId TDesDescriptifs TDesSeqnames TDesAccess
+    global Abr
 
     if {[TypeAli] ni [list "XML" "ORD"]} {return $n}
 
@@ -2164,15 +2182,14 @@ proc NomAffiche {AId n} {
     set Lv {}
     foreach f [split [string map {" + " +} $Abr($AId,TAff)] +] {
 	switch $f {
-	    "Seq.Name"    {set t TDesSeqnames    ; set def $n}
-	    "Accession"   {set t TDesAccess      ; set def $n}
-	    "BankId"      {set t TDesBId         ; set def $n}
-	    "Organism"    {set t TDesOrganismes  ; set def "Unknown"}
-	    "Description" {set t TDesDescriptifs ; set def "None"}
+	    "Seq.Name" - "Accession" - "BankId" {set def $n}
+	    "Organism"    {set def "Unknown"}
+	    "Description" {set def "None"}
 	    default {continue}
 	}
-	if {[info exists ${t}($n)] && [set ${t}($n)] ne ""} {
-	    lappend Lv [set ${t}($n)]
+	# (from the instance of the tree, see ordali_supprseq.tcl)
+	if {[set v [InfoFeuille $AId $n $f]] ne ""} {
+	    lappend Lv $v
 	} else {
 	    lappend Lv $def
 	}

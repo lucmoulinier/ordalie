@@ -156,7 +156,7 @@ proc CopyLesNoms {} {
 	set TagSeq [$NomTextSeq tag names $elt]
 	lappend LidxSeq $iSeq
 	lappend LidxWdg $y
-	lappend BufferSeq [list $Nom $Seq $TagNom $TagSeq]
+	lappend BufferSeq [list $Nom $Seq $TagNom $TagSeq [InfosPourPressePapier $Nom]]
     }
 
     $NomNomSeq configure -state normal
@@ -206,32 +206,40 @@ proc PasteLesNoms {} {
     set LIS {}
     set LIT {}
     foreach b $BufferSeq {
-	lassign $b Nom Seq Tname
+	lassign $b Nom Seq Tname Tseq Infos
 	lappend LIS $Seq
-	
-	# Check if pasted name is unique
-	set LNtrim [lmap n $LNoms {string trim $n}]
-	if {$Nom in $LNtrim || $Nom in $LIN} {
+	set Nom [string trim $Nom]
+
+	# Check if pasted name is unique : keys, and Sequence Names
+	# (a sequence may have been renamed)
+	set LNtrim [concat [NomsPris] $LIN]
+	set Sqn $Nom
+	foreach {t v} [dict get $Infos info] {
+	    if {$t eq "TDesSeqnames {}"} {
+		set Sqn $v
+	    }
+	}
+	if {$Nom in $LNtrim || $Sqn in $LNtrim} {
 	    # Name already exists : make a copy named <name>__<k>
-	    # (k not used in this alignment, nor in another snapshot)
-	    set src $Nom
+	    # (k not used in this instance)
 	    set baseName $Nom
 	    if {[regexp {__[0-9]+$} $Nom]} {
 		# the pasted name is already a copy !
 		set baseName [string range $Nom 0 [string last "__" $Nom]-1]
 	    }
 	    set k 1
-	    while {"${baseName}__$k" in $LNtrim || "${baseName}__$k" in $LIN || [info exists TDesSeqnames(${baseName}__$k)]} {
+	    while {"${baseName}__$k" in $LNtrim || [info exists TDesSeqnames(${baseName}__$k)]} {
 		incr k
 	    }
 	    set Nom "${baseName}__$k"
-	    CopySequenceData $src $Nom
-	    # record the new name
-	    set TDesSeqnames($Nom) $Nom
+	    ColleInfosSeq $Nom $Infos 1
 	    # A copy of a PDB sequence can not be linked to the
 	    # structure (PDB id and chain are taken from the name) :
 	    # it is NOT added to ListePDB
 	    set Tname ""
+	} else {
+	    # (it may come from another instance)
+	    ColleInfosSeq $Nom $Infos 0
 	}
 	lappend LIN $Nom
 	lappend LIT $Tname
@@ -315,6 +323,10 @@ proc PasteLesNoms {} {
     set BufferSeq {}
     set NomSeqSel {}
 
+    if {! [InSeqlabMode]} {
+	# structure deleted, or coming from another instance
+	MetAJourListePDB
+    }
     MetAJourGroupes
     ChangeNomsAff $Defauts(NomsAffiches)
     AfficheNomsEtSeqs

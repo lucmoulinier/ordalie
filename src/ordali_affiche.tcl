@@ -875,9 +875,12 @@ proc ComputeAddSeqs {seqType what} {
 	if {[info exists TAc($n)]} {
 	    set n $TAc($n)
 	}
-	# TAc covers all the instances : the sequence can
-	# be added if it is not in this one
-	if {$n in $LNomsAli} {
+	# the same sequence may be in another instance : its name and
+	# its information are taken again
+	set n [PrepareNouvelleSequence [string trim $n] $s [expr {$seqType eq "database"}]]
+	# (names as they are displayed, or will be saved)
+	set Lpris [concat [NomsPris] $LNAddSeq]
+	if {$n in $Lpris} {
 	    # sequence already exists
 	    switch $TAddS(CopySkip) {
 		1 {
@@ -886,10 +889,11 @@ proc ComputeAddSeqs {seqType what} {
 		0 {
 		    # the sequence already exists. So the new copy as index "__2" or more
 		    set pi 2
-		    while {"${n}__$pi" in $LNomsAli} {
+		    while {"${n}__$pi" in $Lpris} {
 			incr pi
 		    }
 		    set n "${n}__$pi"
+		    OublieSequence $n
 		    }
 	    }
 	}
@@ -2139,15 +2143,23 @@ proc EcritInfosSeqDansBase {nseq Lchg} {
     # Lchg : key value ... (keys of the Sequence Information window)
     array set Col {access access bid bid desc description ec ec groupe cgroup orga organism frag fragment lifed phylum taxid taxid lineage lineage}
 
+    # sequence never saved, or copy without its own record : its
+    # information is written with the instance
+    if {! [info exists ::PkSeqinfo($nseq)] || ! [lindex $::PkSeqinfo($nseq) 2]} {
+	VueEditee 1
+	return
+    }
+    set pk [lindex $::PkSeqinfo($nseq) 0]
+
     foreach {k v} $Lchg {
 	if {! [info exists Col($k)]} {
 	    continue
 	}
 	set c $Col($k)
 	if {$v eq ""} {
-	    $::db eval "update seqinfo set $c = NULL where seqname = :nseq"
+	    $::db eval "update seqinfo set $c = NULL where pk_seqinfo = :pk"
 	} else {
-	    $::db eval "update seqinfo set $c = :v where seqname = :nseq"
+	    $::db eval "update seqinfo set $c = :v where pk_seqinfo = :pk"
 	}
     }
 
@@ -7952,7 +7964,7 @@ proc ChangeNomsAff {{quoi ""}} {
 	    continue
 	}
 	# copies of a sequence are suffixed by __<n>
-	if {[set ix [string last "__" $n]] > 0} {
+	if {[set ix [string last "__" $n]] > 0 && ([info exists ${t}([string range $n 0 $ix-1])] || ! [info exists ${t}($n)])} {
 	    set pre [string range $n 0 $ix-1]
 	    set suf [string range $n $ix end]
 	} else {
@@ -8245,6 +8257,8 @@ $mvw add checkbutton -label "Show/Hide Icon Bar" -variable Toggle(ToolBar) -comm
     menu $mseap -tearoff 0 -background [set Defauts(BackAppli)]
     $mseap add command -label "from file" -command "AjouteSequenceOrPDB pdbfile"
     $mseap add command -label "from ID" -command "AjouteSequenceOrPDB pdbid"
+    $mse add separator
+    $mse add command -label "Delete sequences" -command "DeleteSequences"
 
     #
     # Menu alignement

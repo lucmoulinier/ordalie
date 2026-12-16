@@ -388,29 +388,8 @@ proc UpdateFromOrdaliDB {} {
     InitInfoArrays
     global {*}[info globals "TD*"]
     
-    set Li [$db eval {select * from seqinfo}]
-    set Ln [$db eval {select seqname from seqinfo}]
-    set i 0 ; set k 0
-    while {$i < [llength $Li]} {
-	set Lval [lrange $Li $i $i+17]
-	set n [lindex $Ln $k]
-	foreach t {tmp TDesSeqnames TDesAccess TDesBId TDesDescriptifs TDesOrganismes TDesTaxId TDesFragment TDuGroupeDesSeqs TDesEC TDesComplex TDesPhylum TDesGO TDuLineage TDesHydro TDespI TDesMolW tmp} v $Lval {
-	    if {$t eq "tmp"} {
-		continue
-	    }
-	    set ${t}($n) $v
-	}
-	incr i 18
-	incr k
-    }
-
-    set ListeDesFragments {}
-    foreach k [array names TDesFragment] {
-	if {[set TDesFragment($k)]} {
-	    lappend ListeDesFragments $k
-	}
-    }
-
+    # information of the sequences (TD*, ListeDesFragments) : CreeVue
+    # (ChargeInfosSeqsDuMac), for those of the instance
     }
 
     # msacut, msaconvert, msainfo : instance given by -instance
@@ -527,6 +506,9 @@ proc CreeVue {} {
     }
     set ig [lsearch -nocase $LNDG "all"]
     lset LNDG $ig "GroupeToutLeMonde"
+    # information of the sequences of this instance (a name may be used
+    # by another sequence in another instance)
+    ChargeInfosSeqsDuMac
     # group of each sequence of this instance : the tables still held
     # those of the instance displayed before, so a sequence only present
     # in this one had no group (ReadRawFeatureFile with PROPAGATE group)
@@ -604,13 +586,12 @@ proc CreeVue {} {
     array unset ScoreMeth "Cons-*"
     if {[set nbf [$db eval {select count(lsf.pk_featali) from ln_seqali_featali as lsf, ln_snapshot_seqali as lms where lms.pk_snap=$pkm and lsf.pk_snap=$pkm and lms.pk_seqali=lsf.pk_seqali}]]} {
 
-	set Lv [$db eval {select si.seqname, fi.* from seqinfo as si, seqali as sa, featali as fi, ln_seqali_featali as lsf, ln_snapshot_seqali as lms
+	set Lv [$db eval {select sa.seqname, fi.* from seqali as sa, featali as fi, ln_seqali_featali as lsf, ln_snapshot_seqali as lms
 	    where fi.pk_featali = lsf.pk_featali
 	    and   lsf.pk_seqali = lms.pk_seqali
 	    and   lsf.pk_snap = $pkm
 	    and   lms.pk_snap = $pkm
-	    and   lms.pk_seqali = sa.pk_seqali
-	    and   si.pk_seqinfo = sa.pk_seqinfo}]
+	    and   lms.pk_seqali = sa.pk_seqali}]
 
 	# the types are collected in a local list : ListeTypesDeFeatures
 	# is traced (overviews, 3D viewer), and a lappend per feature
@@ -798,6 +779,9 @@ proc CreeVue {} {
 
     # Termine !
     set ListeDesMacs [LesMacs]
+
+    # sequences deleted and not saved : they are back (trees, 3D viewer)
+    AnnuleSuppressions
 
 
     VueEditee 0
@@ -1279,60 +1263,57 @@ proc InsereNouvelleSequence {n s} {
 	       set sqn [set TDesSeqnames($n)]
 	       $db eval {insert into seqali values (NULL, $pki, $sqn, $s)}
 
-	       return
+	       return [list $pki [$db last_insert_rowid]]
 	   }
 
 
 proc VerifSeqs {} {
-    global db LNOrdali LSOrdali TDesSeqnames
-    
-    # Met a jour si besoin est table seqali , ou
-    # insere nouvelle sequence
+    global db LNOrdali LSOrdali TDesSeqnames PkSeqinfo PkSeqali
+
+    # records of the sequences of the instance to save : table seqali
+    # (and seqinfo for a new sequence). PkSeqali(n) = its pk_seqali.
+    # A sequence is known by its record (PkSeqinfo), not by its name :
+    # another one may have this name in another instance.
+    unset -nocomplain PkSeqali
+    array set Versions {}
+    foreach {pks pki sqn} [$db eval {select pk_seqali, pk_seqinfo, seqname from seqali order by pk_seqali}] {
+	lappend Versions($pki,$sqn) $pks
+    }
 
     foreach n $LNOrdali s $LSOrdali {
 	set n [string trim $n]
 	if {$n eq ""} {continue}
-	
-	set sqn [set TDesSeqnames($n)]
-	if {[$db eval {select count(pk_seqali) from seqali where seqname=$sqn and seq=$s}]} {
-	    # seqname et sequence existent
-	    continue
-	} elseif {[$db eval {select count(pk_seqali) from seqali where seq=$s}]} {
-	    # seq identique , nom different ?
-	    set seqref $s
-		if {[regexp "__" $sqn]} {
-		    set nom [string range $sqn 0 [string first "__" $sqn]-1]
-		    if {[$db eval {select count(pk_seqali) from seqali where seqname=$nom and seq=$s}]} {
-			# seq est copie d'une autre
-			set nomref $nom
-		    } else {
-			# nom n'existe pas
-			set nomref ""
-		    }
-		} else {
-		    # on a nouveau nom
-		    set nomref ""
-		}
-	    } elseif {[$db eval {select count(pk_seqali) from seqali where seqname=$sqn}]} {
-		# meme nom, mais nouvelle seq
-		set seqref ""
-		set nomref $sqn
-	    } else {
-		set seqref ""
-		set nomref ""
-	    }
 
-	    # Si nom ref existe, prend infos de ref
-	    if {$nomref ne ""} {
-		set refinf [lindex [$db eval {select pk_seqinfo from seqali where seqname=$nomref}] 0]
-		$db eval {insert into seqali values (NULL, $refinf, $sqn, $s)}
-	    } else {
-		InsereNouvelleSequence $n $s
-	    }
+	set sqn [set TDesSeqnames($n)]
+	set pki "" ; set nom "" ; set propre 0
+	if {[info exists PkSeqinfo($n)]} {
+	    lassign $PkSeqinfo($n) pki nom propre
+	}
+	if {$pki eq "" || $nom ne $sqn || ! $propre} {
+	    # new sequence, or new name : the former record stays the one
+	    # of the other instances
+	    lassign [InsereNouvelleSequence $n $s] pki PkSeqali($n)
+	    set PkSeqinfo($n) [list $pki $sqn 1]
+	    continue
 	}
 
-	return
+	# same residues and gaps already recorded ?
+	if {[info exists Versions($pki,$sqn)]} {
+	    foreach pks $Versions($pki,$sqn) {
+		if {[$db eval {select count(*) from seqali where pk_seqali=$pks and seq=$s}]} {
+		    set PkSeqali($n) $pks
+		    break
+		}
+	    }
+	}
+	if {! [info exists PkSeqali($n)]} {
+	    $db eval {insert into seqali values (NULL, $pki, $sqn, $s)}
+	    set PkSeqali($n) [$db last_insert_rowid]
+	}
     }
+
+    return
+}
 
 
 proc DetruitLeMac {pkm} {
@@ -1381,8 +1362,14 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
     global db LNOrdali LSOrdali LNDG SDG ScoreMeth TDesSeqnames TabSF Anno
 
     FichierModifie 1
+    # the trees keep their labels (the instance may change)
+    MemoriseInfosArbres
+
+	# records of the sequences as they are now, if the writing fails
+	set AncPk [array get ::PkSeqinfo]
 
 	# Speed up the bordel
+	try {
 	$db transaction {
 
 	if {$titre eq ""} {
@@ -1440,8 +1427,7 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 		continue
 	    }
 
-	    set sqn [set TDesSeqnames($n)]
-	    set pksi [$db eval {select pk_seqali from seqali where seqname=$sqn and seq=$s}]
+	    set pksi $::PkSeqali($n)
 	    $db eval {insert into ln_snapshot_seqali values ($pk_snap, $pksi, $pos)}
 
 	    # remplit features a partir de TabSF
@@ -1558,7 +1544,23 @@ proc EnregistreLeMac {{titre ""} {desc ""}} {
 
 	# termine !
 	}
+	} on error {Msg Opts} {
+	    # nothing was written (rollback)
+	    unset -nocomplain ::PkSeqinfo
+	    array set ::PkSeqinfo $AncPk
+	    return -options $Opts $Msg
+	}
 	$db eval {vacuum}
+
+	set ::MacDesInfos [MacCourant]
+	# sequences deleted : for good in this instance. The former
+	# instance keeps them when a new one is created.
+	if {$new} {
+	    AnnuleSuppressions
+	} else {
+	    ValideSuppressions
+	}
+	OublieSeqsNonAffichees
 
 	return
     }
@@ -1575,9 +1577,14 @@ proc EnregistreInfosSeqs {} {
 	    continue
 	}
 	
-	set pksi [$db eval {select pk_seqinfo from seqinfo where seqname=$n}]
-	
-	foreach t {TDesSeqnames TDesAccess TDesBId TDesDescriptifs TDesOrganismes TDesTaxId TDesFragment TDuGroupeDesSeqs TDesEC TDesComplex TDesPhylum TDesGO TDuLineage TDesHydro TDespI} c {seqname access bid description organism taxid fragment cgroup ec complex phylum go lineage hydrophobicity isoelectric} {
+	# sequence not saved yet, or copy without its own record
+	if {! [info exists ::PkSeqinfo($n)] || ! [lindex $::PkSeqinfo($n) 2]} {
+	    continue
+	}
+	set pksi [lindex $::PkSeqinfo($n) 0]
+
+	# the name is recorded when the instance is saved
+	foreach t {TDesAccess TDesBId TDesDescriptifs TDesOrganismes TDesTaxId TDesFragment TDuGroupeDesSeqs TDesEC TDesComplex TDesPhylum TDesGO TDuLineage TDesHydro TDespI} c {access bid description organism taxid fragment cgroup ec complex phylum go lineage hydrophobicity isoelectric} {
 	    set v [set ${t}($n)]
 
 	    if {! [string is integer -strict $v] && ! [string is double -strict $v]} {
@@ -2273,8 +2280,20 @@ proc UpdateDBSeqInfo {} {
     global LNOrdali
 
     foreach n $LNOrdali {
-	set pk [$db eval {select pk_seqinfo from seqinfo where seqname=$n}]
-	$db eval "update seqinfo set seqname='$n', access='[set TDesAccess($n)]', bid='[set TDesBId($n)]' where pk_seqinfo=$pk"
+	set n [string trim $n]
+	if {$n eq ""} {
+	    continue
+	}
+	# record of this sequence in the current instance
+	set pkm [MacCourant]
+	set pk [lindex [$db eval {select sa.pk_seqinfo from seqali as sa, ln_snapshot_seqali as lms where lms.pk_snap=$pkm and lms.pk_seqali=sa.pk_seqali and sa.seqname=$n}] 0]
+	if {$pk eq ""} {
+	    continue
+	}
+	set acc $TDesAccess($n)
+	set bid $TDesBId($n)
+	$db eval {update seqinfo set access=$acc, bid=$bid where pk_seqinfo=$pk}
+	set ::PkSeqinfo($n) [list $pk $n 1]
     }
 
     return
@@ -2348,7 +2367,15 @@ proc MetAJourTableFeatures {{pkm ""}} {
 	    continue
 	}
 
-	set inom [$db eval {select pk_seqinfo from seqinfo where seqname=$n}]
+	set n [string trim $n]
+	if {[info exists ::PkSeqinfo($n)]} {
+	    set inom [lindex $::PkSeqinfo($n) 0]
+	} else {
+	    set inom [lindex [$db eval {select pk_seqinfo from seqinfo where seqname=$n}] 0]
+	}
+	if {$inom eq ""} {
+	    set inom "NULL"
+	}
 	set IsPDB [expr {[string trim $n] in $ListePDB}]
 	if {$IsPDB} {
 	    set mol [DonneIdDeAccessPDB $n]

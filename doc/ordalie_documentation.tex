@@ -1276,7 +1276,7 @@ Quits Ordalie (\texttt{<Alt> + <F4>}).
 
 \subsection{The Edit Menu}
 \subsubsection{Cut}
-Cut the selected sequences.
+Cut the selected sequences: they are removed from the display and put in the memory buffer. To remove sequences from the instance for good, see \texttt{Delete Sequences} in Section \ref{tool-deleteseq}.
 
 \subsubsection{Copy}
 Copy the selected sequences into the memory buffer.
@@ -1413,7 +1413,7 @@ If any amino acid sequences have been updated in the database, they will be auto
 \label{tool-editinfoseq}
 Opens the Sequence Information window. The dropdown menu at the top selects the sequence (by default the first selected sequence, or the first sequence of the instance). The left part shows the fields that can be edited: Sequence Name, Accession, Bank Id, E.C. number, Description, Organism, Life domain (chosen among Eukaryota, Archaea, Bacteria and Viruses), Taxa Id and Lineage. The right part gives the physico-chemical properties (molecular weight, length, hydrophobicity, isoelectric point) and the amino acid composition of the sequence, of its group and of the whole alignment.
 
-Changes are checked and recorded when another sequence is selected or when the window is closed (\textbf{Close} button or window close box): the Sequence Name must be unique and without spaces, the E.C. number must be made of 4 fields (e.g.\ 6.1.1.12 or 6.1.-.-), and the Taxa Id must be an integer; otherwise a warning is displayed and the field is not changed. The names displayed in the main window and the life domain colours (main window and trees) are updated, and the changes are saved with the instance in ORD files.
+Changes are checked and recorded when another sequence is selected or when the window is closed (\textbf{Close} button or window close box): the Sequence Name must be unique within the instance and without spaces (the same name may designate another sequence in another instance), the E.C. number must be made of 4 fields (e.g.\ 6.1.1.12 or 6.1.-.-), and the Taxa Id must be an integer; otherwise a warning is displayed and the field is not changed. The names displayed in the main window and the life domain colours (main window and trees) are updated, and the changes are saved with the instance in ORD files.
 
 \subsubsection{Add Feature from File}
 Opens a file dialog to import a feature file. Once loaded, these features are immediately available within Ordalie. Two formats are supported, recognized automatically: the Ordalie feature file format (Appendix \ref{chap-featurefile}) and GFF3 (Appendix \ref{chap-gff3}), whose first line is \texttt{\#\#gff-version 3}.
@@ -1472,6 +1472,19 @@ Once the sequences are added, feature positions are recomputed if necessary. Bas
 
 \subsubsection{Add structures to Instance}
 A structure can be added by specifying a PDB ID (for automatic download from the RCSB database), a UniProt accession to download the corresponding AlphaFold structure if it exists in the EMBL/EBI AlphaFold database, or by providing a local structure file either in PDB or CIF (.cif, .mmcif) formats. The user then chooses which chain(s) to consider: a given chain, the chain automatically selected by Ordalie, or all chains.
+
+\subsubsection{Delete Sequences}
+\label{tool-deleteseq}
+Deletes the selected sequences from the current instance, after confirmation. At least one sequence must remain. This command is available in the main view and with the features displayed, not inside a tool.
+
+Unlike \textbf{Cut}, the deleted sequences are not put in the memory buffer, and nothing remains of them in the instance: features, identity percentages, annotations and clusters are updated, and their names become available for other sequences of the instance (see \ref{tool-editinfoseq}). The conservations should be computed again. The other instances are not changed.
+
+\begin{itemize}
+    \item \textbf{Structures}: the 3D objects of a deleted structure are removed from the 3D viewer. They are destroyed when the instance is overwritten, unless another instance uses the same chain.
+    \item \textbf{Trees}: the trees of the instance are kept. The deleted sequences are displayed in grey with their original label, and can no longer be selected.
+\end{itemize}
+
+The deletion is recorded when the instance is saved. Until then, the \textbf{Reset} button, or the ``Leave without saving'' choice when changing instance, restores the deleted sequences. Creating a new instance leaves the former one unchanged.
 
 \subsection{The Alignment Menu}
 \subsubsection{Editor}

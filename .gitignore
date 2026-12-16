@@ -82,6 +82,7 @@ Thumbs.db
 !/src/ordali_setup.tcl
 !/src/ordali_spinoff.tcl
 !/src/ordali_superposition.tcl
+!/src/ordali_supprseq.tcl
 !/src/ordali_surface.tcl
 !/src/ordali_talk.tcl
 !/src/ordali_tlog.tcl

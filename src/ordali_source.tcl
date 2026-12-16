@@ -47,6 +47,7 @@ if {! [info exists OrdaliDejaSource] || ! $OrdaliDejaSource} {
 		    ordali_setup.tcl \
 		    ordali_spinoff.tcl \
 		    ordali_superposition.tcl \
+		    ordali_supprseq.tcl \
 		    ordali_surface.tcl \
 		    ordali_talk.tcl \
 		    ordali_tlog.tcl \
