@@ -31,3 +31,10 @@ Saisies vérifiées (2026-11-09) : clordali/test/saisies/. Un test par fenêtre 
   de test dans saisies/catalogue.txt : un nouvel item doit y être ajouté avec son test. saisies/champs.tcl (à sourcer
   dans l'instance) : ::Champs::Liste (champs d'une fenêtre et leur variable), ::Champs::Pixel (coordonnées d'une case
   ligne.colonne d'un widget Biotext, pour générer de vrais événements souris).
+
+Cas limites (2026-12-15) : test/lance_tout.sh [-j n] [-c] [-r dossier] [motif ...] lance toute la suite (un écran et une
+  instance par test, verdict OK / ECHEC / NON TESTE, ODIR = arbre testé). test/limites/ : petits fichiers fabriqués par
+  genere.tcl, cas écrits « Cas étiquette script ok|refus|libre condition » (commun_limites.tcl), LIMITES_PARTIES="1 3"
+  pour quelques parties. test/fonctions/ : programmes en ligne de commande, menu View, journal, SDP.
+  test/enchainements/ : vrais clics et touches, même nom dans deux instances, marches sur les petits fichiers.
+  test/statique/ : contrôle du code sans l'exécuter (cas admis dans connus.txt), SQL comme sous macOS.

@@ -59,6 +59,19 @@ proc Tire {} {
     lappend L [list "conservation" "ChangeMode conservation; set ::Cons(Method) Threshold; set ::Cons(Title) m$k; LanceCalculConservation; SauveConservation; QuitteModeConservation \$::FrmBouton.cons" 300000]
     if {1} {lappend L {"clustering" {ChangeMode cluster; foreach k [array names ::Clus LCrit,*] {set ::Clus($k) 0}; set ::Clus(LCrit,length) 1; set ::Clus(Method) "hierarchic / secator"; NouveauClustering; ChangeMode feature} 300000}}
     lappend L {"overview" AfficheOverview}
+    # suppression, coupe, copie, collage, renommage, Reset (ordali_supprseq.tcl)
+    if {[llength [Q {set ::NomSeqSel}]] >= 1} {
+	foreach k2 {1 2 3} {lappend L {"Delete sequences" {probe::answer tk_dialog 0; DeleteSequences}}}
+	lappend L {"Cut" {set ::BufferSeq {}; CutLesNoms}}
+	lappend L {"Copy" {set ::BufferSeq {}; CopyLesNoms}}
+	foreach k2 {1 2 3 4} {lappend L {"Copier, supprimer, coller" {set ::BufferSeq {}; CopyLesNoms; probe::answer tk_dialog 0; DeleteSequences; ClearSelectionNoms; set ::PosInitNom 1.0; SelectNomSeq une 1.0; PasteLesNoms}}
+	    lappend L {"Copier, coller" {set ::BufferSeq {}; CopyLesNoms; set s [lindex $::NomSeqSel 0]; ClearSelectionNoms; set ::PosInitNom 1.0; SelectNomSeq une 1.0; PasteLesNoms}}}
+    }
+    if {[llength [Q {set ::NomSeqSel}]] == 1 && [Q {set ::BufferSeq}] ne ""} {foreach k2 {1 2 3} {lappend L {"Paste" PasteLesNoms}}}
+    set autre [Choix [Q {$::db eval {select distinct seqname from seqali}}]]
+    lappend L [list "renommage en $autre" "[Selection [list [Choix $seqs]]]; SequencesInformation; set ::TEdit(seqname) {$autre}; CloseInfoSeq .infoseq"]
+    lappend L {"Reset" {MiseAJourMac reset}}
+    if {! $i1 && [llength $macs] > 1} {lappend L [list "Leave without saving" "dict set ::probe::Answers tk_dialog 2; MiseAJourMac x [list [Choix [lsearch -all -inline -exact -not $macs $cour]]]; dict set ::probe::Answers tk_dialog {}"]}
     if {[Q {llength $::ListePDB}]} {
 	set t [Choix {1 2 3 5 7}]
 	set c [Choix {red blue couldefond green1}]
@@ -66,6 +79,8 @@ proc Tire {} {
     }
     lappend L {"sauvegarde et réouverture" "SauveLAlignement ORD @TMP@/m.ord; FermeFichier nosave; OuvrirFichierAlignementDansOrdali Unk @TMP@/m.ord" 600000}
     lappend L {"Reload" ReLoadFichier 600000}
+    # MARCHE_SANS : expression régulière des actions à ne pas tirer (bug déjà connu qui arrêterait la marche)
+    if {[info exists ::env(MARCHE_SANS)]} {set L [lsearch -all -inline -not -regexp -index 0 $L $::env(MARCHE_SANS)]}
     return [Choix $L]
 }
 
@@ -74,6 +89,12 @@ proc Pas {i a} {
     lassign $a nom script ms
     if {$ms eq ""} {set ms 120000}
     set script [string map [list @TMP@ $::Tmp] $script]
+    # une séquence renommée garde son ancienne clé en mémoire jusqu'à ce que l'instance soit relue
+    if {[string match "sauvegarde*" $nom]} {
+	Q {set ren 0; foreach n [::P3::Noms] {if {$::TDesSeqnames($n) ne $n} {set ren 1}}
+	    if {$ren} {if {[MacCourant] == 1} {SauveLeMac 1 renommage essai} else {SauveLeMac 0}; MiseAJourMac x [MacCourant name]}}
+	set macs0 [Q LesMacs]
+    }
     set avant [expr {[string match "sauvegarde*" $nom] ? [Q {dict remove [::P3::Empreinte] invariants}] : ""}]
     set macs0 [Q LesMacs]
     # écrit avant l'action : si Ordalie se ferme, on sait laquelle

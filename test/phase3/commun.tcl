@@ -15,7 +15,13 @@ proc V {tag ok {info ""}} {
     return $ok
 }
 proc Start {f} {
-    exec $::P/gui_instance.sh start $::N {*}[expr {$f eq "" ? "" : [list $f]}] </dev/null >@stdout 2>@stderr
+    # après un arrêt brutal d'Ordalie, le port ou l'écran peut être encore pris : deux nouveaux essais
+    for {set k 1} {1} {incr k} {
+	if {! [catch {exec $::P/gui_instance.sh start $::N {*}[expr {$f eq "" ? "" : [list $f]}] </dev/null >@stdout 2>@stderr} m]} break
+	catch {exec $::P/gui_instance.sh stop $::N </dev/null >@stdout 2>@stderr}
+	if {$k == 3} {error "instance $::N non démarrée : $m"}
+	after 5000
+    }
     W::connect [expr {4500+$::N}]
     W::ask [list source $::Sonde]
 }

@@ -12,7 +12,7 @@ Sequences > Export Feature to file | saisies/export_features_test.tcl
 Sequences > Features Editor | saisies/feateditor_test.tcl
 Sequences > Features Summary | saisies/featsummary_test.tcl
 Sequences > Add sequences in instance > from file | phase4_corrections_test.tcl cif_noms_test.tcl
-Sequences > Add sequences in instance > from database | addseq_uniprot_test.sh cif_noms_test.tcl
+Sequences > Add sequences in instance > from database | addseq_uniprot_test.tcl cif_noms_test.tcl
 Sequences > Add structure in instance > from file | cif_noms_test.tcl phase4_corrections_test.tcl
 Sequences > Add structure in instance > from ID | groupes_instance_test.tcl
 Alignment > Editor | saisies/editeur_test.tcl
