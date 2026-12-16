@@ -2548,75 +2548,136 @@ proc DbFetchSOAP {db Lid} {
 
 
 proc DbFetchGET {db Lid {format ""} {style ""}} {
-    # Returns the TEXT content of the database entries
+    # Returns the TEXT content of the database entries, 0 if nothing
+    # was received. What has been received is kept when a server fails ;
+    # the ids without entry are in the global variable DbFetchEchecs.
+    #
+    # UniProt entries : asked to UniProt itself, then to EBI for those
+    # that are missing (old accession numbers, entry names, or UniProt
+    # not available). EBI alone is not reliable : some days it leaves
+    # out entries that exist, or answers "No entries found".
     #
     # Taken from EBI :
     # https://www.ebi.ac.uk/Tools/dbfetch/
+    global DbFetchEchecs
 
     package require http
     package require TclCurl
     
     set url "https://www.ebi.ac.uk/Tools/dbfetch/dbfetch"
 
+    set DbFetchEchecs {}
     set Lid [CheckIdsAsList $Lid]
-    set nIds [llength $Lid]
-    set Res ""
     set paquets 200
-    #set paquets 15
-    set ni [expr {int([llength $Lid]/$paquets)+1}]
-    set Lparams0 {}
-    lappend Lparams0 db $db style "raw"
+    set Lparams0 [list db $db style "raw"]
     if {$format ne ""} {
 	lappend Lparams0 format $format
     }
-    
-    for {set i 0} {$i < $ni} {incr i} {
-	set d [expr {$i*$paquets}]
-	set f [expr {($i+1)*$paquets-1}]
-	if {$d == $nIds} {
-	    continue
+    # flat files of UniProt : the received entries can be checked
+    set verif [expr {$db eq "uniprot" && $format eq ""}]
+
+    set Res ""
+    # EBI does not answer at all : not tried again for each packet
+    set muet 0
+    for {set d 0} {$d < [llength $Lid]} {incr d $paquets} {
+	if {$d > 0} {
+	    after 500
 	}
-	if {$f >= [llength $Lid]} {
-	    set f [expr {[llength $Lid]-1}]
+	set Lreste [lrange $Lid $d [expr {$d + $paquets - 1}]]
+	if {$verif} {
+	    set txt [UniProtTexteREST $Lreste]
+	    append Res $txt
+	    set Lreste [UniProtManquants $txt $Lreste]
 	}
-	set Lparams $Lparams0
-	lappend Lparams "id" "[join [lrange $Lid $d $f] ,]"
-	set query [::http::formatQuery {*}$Lparams]
-	#append query "&id=[join [lrange $Lid $d $f] ,]"
-	set nTimes 0
-	while {$nTimes < 3} {
-	    set Msg ""
-	    if {[catch {set ok [::curl::transfer -url $url -followlocation 1 -bodyvar out -post 1 -postfields $query -timeout 180]} Msg]} {
-		if {$ok == 28} {
-		    incr nTimes
-		    puts "Timeout ! retrying, $nTimes time"
-		} else {
-		    # for others curl errors see later...
-		    set nTimes 100
-		}
+
+	for {set essai 1} {$essai <= 3 && ! $muet && $Lreste != {}} {incr essai} {
+	    if {$essai > 1} {
 		after 1000
-	    } else {
-		#everything went OK
-		set nTimes 100
 	    }
+	    set query [::http::formatQuery {*}$Lparams0 id [join $Lreste ,]]
+	    # TclCurl : an error of the transfer is a Tcl error, its
+	    # message is the curl code (28 : timeout)
+	    set out ""
+	    if {[catch {::curl::transfer -url $url -followlocation 1 -bodyvar out -post 1 -postfields $query -connecttimeout 15 -timeout 60} Msg]} {
+		puts "DbFetchGET : try $essai, curl error $Msg"
+		if {$essai == 3} {
+		    set muet 1
+		}
+		continue
+	    }
+	    if {[string trim $out] eq "" || [string match "ERROR*" $out] || ($verif && ! [string match "ID *" $out])} {
+		puts "DbFetchGET : try $essai, [string range $out 0 80]"
+		continue
+	    }
+	    append Res $out
+	    if {[string index $out end] ne "\n"} {
+		append Res "\n"
+	    }
+	    set Lreste [expr {$verif ? [UniProtManquants $out $Lreste] : {}}]
 	}
+	lappend DbFetchEchecs {*}$Lreste
+    }
 
-	if {$out eq "" || [string range $out 0 4] eq "ERROR"} {
-	    puts "\n## ERROR in DbFetchGET ###################"
-	    puts "ok= $ok"
-	    puts "$out"
-	    puts "query:\n$query"
-	    puts "## ERROR ###################\n"
-
-	    return 0
-	}
-	# out is the variable associated to 'bodyvar' and contains the text of the HTML body
-	append Res "$out"
-
-	after 500
+    if {$Res eq "" && $Lid != {}} {
+	puts "DbFetchGET : nothing received for [llength $Lid] entries of $db"
+	return 0
     }
 
     return $Res
+}
+
+
+proc UniProtManquants {txt Lid} {
+    # ids of Lid (accession numbers or entry names) without entry in
+    # the text of UniProt entries txt
+    array set Recu {}
+    foreach {tmp l} [regexp -all -inline -line {^(?:ID|AC) +(.*)$} $txt] {
+	foreach a [split [string map {";" " "} $l]] {
+	    set Recu($a) 1
+	}
+    }
+    set Lm {}
+    foreach a $Lid {
+	if {! [info exists Recu([string toupper [lindex [split $a .] 0]])]} {
+	    lappend Lm $a
+	}
+    }
+
+    return $Lm
+}
+
+
+proc UniProtTexteREST {Lid} {
+    # Text of the UniProt entries, from the server of UniProt itself
+    # (same format as dbfetch). Returns "" if nothing was received
+    set Lacc {}
+    foreach a $Lid {
+	# the server refuses the whole request for an id which is not
+	# an accession number
+	set a [string toupper [lindex [split $a .] 0]]
+	if {[EstUnAccUniProt $a]} {
+	    lappend Lacc $a
+	}
+    }
+    if {$Lacc == {}} {
+	return ""
+    }
+
+    set url "https://rest.uniprot.org/uniprotkb/accessions?format=txt&accessions=[join $Lacc ,]"
+    set out ""
+    if {[catch {::curl::transfer -url $url -followlocation 1 -bodyvar out -connecttimeout 15 -timeout 60} Msg]} {
+	puts "UniProtTexteREST : curl error $Msg"
+	return ""
+    }
+    if {! [string match "ID *" $out]} {
+	puts "UniProtTexteREST : [string range $out 0 200]"
+	return ""
+    }
+    if {[string index $out end] ne "\n"} {
+	append out "\n"
+    }
+
+    return $out
 }
 
 

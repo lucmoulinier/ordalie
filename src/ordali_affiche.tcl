@@ -715,7 +715,11 @@ proc PreComputeAddDatabase {} {
     set Lv [string toupper $Lv]
     set Lv [split $Lv]
 
-    array set Res [FetchInfosSeqs $Lv]
+    # 0 if no server answered (the user is already told)
+    set out [FetchInfosSeqs $Lv]
+    if {$out != 0} {
+	array set Res $out
+    }
 
     set Lnot  {}
     set LNAddSeq {}
@@ -10960,7 +10964,10 @@ proc FetchInfosSeqs {{Liste ""}} {
     }
     
     # for refseq
-    set out [InfosFromRefSeq $Lref]
+    if {[catch {InfosFromRefSeq $Lref} out]} {
+	puts "InfosFromRefSeq : $::errorInfo"
+	set out 0
+    }
     if {$out == 0} {
 	FaireLire "Problem when fetching information from RefSeq !\nPlease try again later !"
 	set okR 0
@@ -10970,13 +10977,24 @@ proc FetchInfosSeqs {{Liste ""}} {
     }
     
     # from UniProt
-    set out [InfosFromUniProt $Luni]
+    set ::DbFetchEchecs {}
+    if {[catch {InfosFromUniProt $Luni} out]} {
+	puts "InfosFromUniProt : $::errorInfo"
+	set out 0
+    }
     if {$out == 0} {
 	FaireLire "Problem when fetching UniProt information !\nPlease try again later !"
 	set okU 0
     } else {
 	array set Res $out
 	set okU 1
+	if {[set nb [llength $::DbFetchEchecs]]} {
+	    set Lv [lrange $::DbFetchEchecs 0 9]
+	    if {$nb > 10} {
+		lappend Lv "..."
+	    }
+	    FaireLire "No UniProt entry received for $nb of the [llength $Luni] sequences :\n[join $Lv " "]\nTheir information is not changed (deleted entries, or server not available)."
+	}
     }
 
     if {$okU || $okR} {
