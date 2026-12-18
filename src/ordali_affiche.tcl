@@ -6432,10 +6432,21 @@ proc MetAJourNomsEtSeqs {} {
     
     global LNOrdali LSOrdali SDG LNDG Sequences
     
+    set LNDG [ReordonneGroupes $LNDG]
+    lassign [NomsEtSeqsParGroupe $LNDG SDG Sequences] LNOrdali LSOrdali
+    
+    return
+}
+
+
+proc NomsEtSeqsParGroupe {LNDG aSDG aSequences} {
+    # names and sequences in the order of the display, the groups being
+    # separated by blank lines. LNDG : from ReordonneGroupes
+    upvar 1 $aSDG SDG $aSequences Sequences
+
     set Lnoms {}
     set Lseqs {}
     
-    set LNDG [ReordonneGroupes $LNDG]
     if {[llength [lsearch -regexp -all $LNDG {^Group}]] > 1} {
 	set Lg [lrange $LNDG 1 end]
     } else {
@@ -6466,10 +6477,7 @@ proc MetAJourNomsEtSeqs {} {
 	lappend Lseqs $sepS
     }
     
-    set LNOrdali $Lnoms
-    set LSOrdali $Lseqs
-    
-    return
+    return [list $Lnoms $Lseqs]
 }
 
 
@@ -8576,6 +8584,12 @@ proc MiseAJourMac {{args ""}} {
     }
     # instance displayed until now : back to it if this one
     # can not be loaded
+    set DejaLue 0
+    if {[info exists ::VueDejaLue]} {
+	# file just opened : the instance has been read (UpdateFromOrdaliDB)
+	set DejaLue [expr {$::VueDejaLue && ! $Reset && $iMac == [MacCourant]}]
+	set ::VueDejaLue 0
+    }
     set AncNm [expr {[info exists Defauts(NmMacCourant)] ? $Defauts(NmMacCourant) : ""}]
     set AncIx [expr {[info exists Defauts(IxMacCourant)] ? $Defauts(IxMacCourant) : ""}]
     $WOrdali(combomac) configure -values [LesMacs]
@@ -8602,7 +8616,7 @@ proc MiseAJourMac {{args ""}} {
 	# CreeVue keeps the sequences already read (CacheSeqali),
 	# except after a reset
 	set ::CreeVueGardeSeqs [expr {! $Reset}]
-	set err [catch {CreeVue} Msg]
+	set err [catch {if {! $DejaLue} {CreeVue}} Msg]
 	set ::CreeVueGardeSeqs 0
 	if {$err} {
 	    set Info $::errorInfo

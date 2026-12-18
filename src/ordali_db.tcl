@@ -410,6 +410,7 @@ proc UpdateFromOrdaliDB {} {
     # those of this one
     unset -nocomplain ::TDesCompos
     CreeVue
+    set LNLues $::LNOrdali
 
     # infos not stored in seqinfo : rebuild them as
     # when reading a MACSIM file
@@ -447,6 +448,11 @@ proc UpdateFromOrdaliDB {} {
 	}
     }
     InfosDesPDB
+    # the first display (InitAffichage) does not read the instance again,
+    # except when features were computed without knowing the PDB, or when
+    # TraitePDBDeLAlignement renamed sequences (structure not found,
+    # obsolete...) : the instance has the names of the db
+    set ::VueDejaLue [expr {$::VueSansCalcul && $::LNOrdali eq $LNLues}]
 
     TraiteAABizarres
 
@@ -480,41 +486,15 @@ proc CreeVue {} {
     # on error, never left open.
     set pkm [MacCourant]
     set LTot {}
+    # set to 0 below when features are computed : they depend on the
+    # list of the PDB, not known yet when a file is being opened
+    set ::VueSansCalcul 1
+    set ::VueDejaLue 0
 
     # Mise a jour groupes
-    set LNDG  [LesClustersDuMac name]
     # WARNING !
     # Groups serve to define LNOrdali variable
-    unset -nocomplain SDG
-    # all the clusters of the instance in one query (it was three per
-    # cluster) ; a cluster without sequence gives one row with an
-    # empty seqname
-    foreach ng $LNDG {
-	if {$ng eq "all"} {
-	    set ng GroupeToutLeMonde
-	}
-	set SDG($ng) {}
-    }
-    $db eval {select c.name as ng, c.label as label, sa.seqname as sqn
-	from cluster as c
-	join clustering as g on c.pk_clustering=g.pk_clustering
-	left join ln_seqali_cluster as lsc on lsc.pk_cluster=c.pk_cluster
-	left join seqali as sa on sa.pk_seqali=lsc.pk_seqali
-	where g.pk_snap=$pkm
-	order by c.pk_cluster, lsc.pos} {
-	if {$ng eq "all"} {
-	    set ng GroupeToutLeMonde
-	}
-	if {$sqn ne ""} {
-	    lappend SDG($ng) $sqn
-	}
-	# name given by "Clusters Names"
-	if {$label ne ""} {
-	    set SDG(Equiv,$ng) $label
-	}
-    }
-    set ig [lsearch -nocase $LNDG "all"]
-    lset LNDG $ig "GroupeToutLeMonde"
+    set LNDG [GroupesDuMac $pkm SDG]
     # information of the sequences of this instance (a name may be used
     # by another sequence in another instance)
     ChargeInfosSeqsDuMac
@@ -667,6 +647,9 @@ proc CreeVue {} {
 	    }
 	    #puts "feat $ft $nom $::ListeTypesDeFeatures"
 
+	    # its features were read above with those of the snapshot
+	    set FeatLues [expr {[array names TabSF "*,[MotifExact $ft]"] ne ""}]
+
 	    set ident "$nom"
 	    set TbScores(Lcols) $nom
 	    unset -nocomplain ConsMeth
@@ -761,6 +744,16 @@ proc CreeVue {} {
 		    lappend Lsc [lindex $elt 1]
 		}
 
+		# the clusters of scores give the conserved columns of
+		# CreeFeaturesMethod : of no use when the features were
+		# read in the db (most of the time spent to change of
+		# instance). Those of the whole alignment are always
+		# needed : CreeListeScore takes their columns off the
+		# scores of the groups
+		if {$FeatLues && $g ne ""} {
+		    continue
+		}
+
 		set Lgr [Tclcluspack $::ListeScore -dt coordinates -cm kmeans -nbc dpc -wc]
 		if {$g eq "" && [llength $Lgr] == 1} {
 		    set Lgr [SecatorDesScores $::ListeScore]
@@ -776,8 +769,9 @@ proc CreeVue {} {
 	    }
 
 	    if {[info exists ScoreMeth($ft,ListeGrps)]} {
-		if {[array names TabSF "*,[MotifExact $ft]"] eq ""} {
+		if {! $FeatLues} {
 		    CreeFeaturesMethod $ft
+		    set ::VueSansCalcul 0
 		} else {
 		    # the feature items of the snapshot were read above :
 		    # they are kept. Creating the feature again from the
@@ -801,6 +795,48 @@ proc CreeVue {} {
     VueEditee 0
 
     return
+}
+
+
+proc GroupesDuMac {pkm aSDG} {
+    # groups of instance pkm, read in the db : returns their names (LNDG)
+    # and fills the array aSDG (group -> sequences)
+    global db
+    upvar 1 $aSDG SDG
+
+    set Lng [LesClustersDuMac name $pkm]
+    unset -nocomplain SDG
+    # all the clusters of the instance in one query (it was three per
+    # cluster) ; a cluster without sequence gives one row with an
+    # empty seqname
+    foreach ng $Lng {
+	if {$ng eq "all"} {
+	    set ng GroupeToutLeMonde
+	}
+	set SDG($ng) {}
+    }
+    $db eval {select c.name as ng, c.label as label, sa.seqname as sqn
+	from cluster as c
+	join clustering as g on c.pk_clustering=g.pk_clustering
+	left join ln_seqali_cluster as lsc on lsc.pk_cluster=c.pk_cluster
+	left join seqali as sa on sa.pk_seqali=lsc.pk_seqali
+	where g.pk_snap=$pkm
+	order by c.pk_cluster, lsc.pos} {
+	if {$ng eq "all"} {
+	    set ng GroupeToutLeMonde
+	}
+	if {$sqn ne ""} {
+	    lappend SDG($ng) $sqn
+	}
+	# name given by "Clusters Names"
+	if {$label ne ""} {
+	    set SDG(Equiv,$ng) $label
+	}
+    }
+    set ig [lsearch -nocase $Lng "all"]
+    lset Lng $ig "GroupeToutLeMonde"
+
+    return $Lng
 }
 
 
@@ -1047,12 +1083,14 @@ proc RestaureFenetresORD {} {
     set Lmac {}
 
     # trees (and overviews) of instances that do not exist any more
+    set Labr {}
     if {[info exists Abr(Liste)]} {
 	foreach AId $Abr(Liste) {
 	    if {! [info exists Abr($AId,Mac)] || $Abr($AId,Mac) ni $Lpk} {
 		DetruitArbre $AId
 	    } else {
 		lappend Lmac $Abr($AId,Mac)
+		lappend Labr $Abr($AId,Mac)
 	    }
 	}
     }
@@ -1082,6 +1120,11 @@ proc RestaureFenetresORD {} {
     }
     foreach mac $Lmac {
 	if {$mac != [MacCourant]} {
+	    # only overviews : they are drawn from the db. Displaying each
+	    # instance took most of the opening of the file
+	    if {$mac ni $Labr && [RestaureVuesDuMac $mac $Lovw]} {
+		continue
+	    }
 	    MiseAJourMac x [lindex [NomDeMac $mac] 0]
 	}
 	# a tree which can not be drawn must not prevent opening the file
@@ -1100,6 +1143,35 @@ proc RestaureFenetresORD {} {
     }
 
     return
+}
+
+
+proc RestaureVuesDuMac {mac Lovw} {
+    # overviews of an instance which is not displayed (Lovw : instance
+    # and settings of each overview). Returns 0, and draws nothing, when
+    # the instance must be displayed to do it
+    set Ld {}
+    set Lft {}
+    foreach {m d} $Lovw {
+	if {$m == $mac} {
+	    lappend Ld $d
+	    if {[dict exists $d FeatAff]} {
+		lappend Lft {*}[dict get $d FeatAff]
+	    }
+	}
+    }
+    if {[catch {VueDuMac $mac [lsort -unique $Lft]} Vue]} {
+	puts "\nRestaureVuesDuMac : instance $mac\n$::errorInfo"
+	return 0
+    }
+    if {$Vue eq ""} {
+	return 0
+    }
+    foreach d $Ld {
+	AfficheOverview $d $Vue
+    }
+
+    return 1
 }
 
 

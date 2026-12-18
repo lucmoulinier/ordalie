@@ -28,7 +28,7 @@ proc PrintOverview {w {format png}} {
 }
 
 
-proc InitCentreOverview {Id} {
+proc InitCentreOverview {Id {Vue ""}} {
     global Ovw
     # At overview creation,
     # creates the mark on the overview of the center of the 
@@ -40,7 +40,7 @@ proc InitCentreOverview {Id} {
     set Hgt [$wc cget -height]
 
     # draw the visible zone of the alignment on the overview
-    lassign [VisiblePartOfAlignment] xm ym xx yx
+    lassign [VisiblePartOfAlignment $Vue] xm ym xx yx
     # back to canvas coords
     set xcm [expr {round(1.0*$xm/[set Ovw(O$Id,Width)] *$Wdt)}]
     set ycm [expr {round(1.0*$ym/[set Ovw(O$Id,Height)]*$Hgt)}]
@@ -129,63 +129,26 @@ proc CentreOverview {Id x y} {
 }
 
 
-proc CheckImageOverview {img} {
-    set wdt [$img cget -width]
-    set hgt [$img cget -height]
-
-    set Ld [$img data]
-    set See1 0 ; set See2 0 
-    set skip 0 ; set dupl 0
-    set Lnew {}
-    set iRow 0
-    foreach rowOri $Ld {
-	set row [lunique [split $rowOri]]
-	if {[llength $row] == 1 && $row eq "#ffffff"} {
-	    # this is a blank line
-	    if {! $See1} {
-		set See1 1
-	    } elseif {! $See2} {
-		set See2 1
-	    } else {
-		set skip 1
-	    }
-	} else {
-	    # not a blank line
-	    if {$See1 && ! $See2} {
-		set dupl 1
-	    }
-	}
-	if {$dupl} {
-	    lappend Lnew [lindex $Ld $iRow-1]
-	    set dupl 0
-	}
-	if {! $skip} {
-	    lappend Lnew $rowOri
-	} else {
-	    set skip 0
-	}
-
-	incr iRow
-    }
-    image delete $img
-    image create photo $img
-    $img put $Lnew
-
-    return
-}
-
-
-proc CalculeOverview {Id} {
+proc CalculeOverview {Id {Vue ""}} {
+    # Vue : data of an instance which is not displayed (VueDuMac)
     global NomTextSeq Ovw
     
     set wc [set Ovw(O$Id,w)]
-    set Twdt [LongueurDeLAlignement]
-    set Thgt [llength [$NomTextSeq output all]]
-    #set Thgt [llength $LSOrdali]
+    # the whole alignment
+    if {$Vue eq ""} {
+	set Twdt [LongueurDeLAlignement]
+	set Lseqs [$NomTextSeq output all]
+	set LNoms $::LNOrdali
+    } else {
+	set Twdt [dict get $Vue Width]
+	set Lseqs [dict get $Vue LSeqs]
+	set LNoms [dict get $Vue LNoms]
+    }
+    set Thgt [llength $Lseqs]
     set Ovw(O$Id,Width)  $Twdt
     set Ovw(O$Id,Height) $Thgt
     # order of the sequences of the overview (annotations)
-    set Ovw(O$Id,LNoms) $::LNOrdali
+    set Ovw(O$Id,LNoms) $LNoms
     
     set Ovw(O$Id,WidthOri)  600.
     set Ovw(O$Id,HeightOri) 400.
@@ -205,32 +168,25 @@ proc CalculeOverview {Id} {
 
     $wc configure -height $Ovw(O$Id,HeightOri) -width $Ovw(O$Id,WidthOri)
 
-    # create original image
-    set f " #888"
-    set b " #fff"
-    # blank line
-    set linew [string trim [string repeat $b $Twdt]]
-    # get the whole alignment
-    set s [join [$NomTextSeq output all] \n]
-    #set tstm [string map [list . "" " " "" * "" ~ "" "?" "" A "" B "" C "" D "" E "" F "" G "" H "" I "" J "" K "" L "" M "" N "" O "" P "" Q "" R "" S "" T "" U "" V "" W "" X "" Y "" Z ""] $s]
-    #puts "tstm >[string map {"\n" ""} $tstm]<\n"
-    set smap [string map [list . $b " " $b * $b ~ $b "?" $b A $f B $f C $f D $f E $f F $f G $f H $f I $f J $f K $f L $f M $f N $f O $f P $f Q $f R $f S $f T $f U $f V $f W $f X $f Y $f Z $f] $s]
-    set Ls [split $smap "\n"]
-    set Data {}
-    foreach l $Ls {
-	set l [string trim $l]
-	if {$l eq ""} {
-	    lappend Data $linew
-	} else {
-	    lappend Data $l
-	}
+    # create original image : one gray byte per residue (PGM format),
+    # 10 times faster than 'put' with the list of the colors.
+    # Letters in gray (#888), everything else in white (#fff)
+    set f \x88
+    set b \xff
+    set Lmap [list . $b " " $b - $b * $b ~ $b "?" $b]
+    foreach c [split ABCDEFGHIJKLMNOPQRSTUVWXYZ ""] {
+	lappend Lmap $c $f [string tolower $c] $f
     }
-    set img [image create photo]
-    $img put $Data
+    set Data [binary format a* "P5\n$Twdt $Thgt\n255\n"]
+    foreach l $Lseqs {
+	set l [string map $Lmap [format "%-*s" $Twdt $l]]
+	append Data [binary format a* [regsub -all {[^\x88\xff]} $l $b]]
+    }
+    set img [image create photo -format ppm -data $Data]
+    unset Data
     
     # subsample image if necessary
     LRI::imgtransform $img -scalex [expr {int($fx  * 100)}] -scaley [expr {int($fy * 100.)}]
-    CheckImageOverview $img
     if {! [info exists Ovw(O$Id,ScaleTot)] || $Ovw(O$Id,ScaleTot) eq ""} {
 	set Ovw(O$Id,ScaleTot) {}
     } else {
@@ -252,15 +208,16 @@ proc CalculeOverview {Id} {
     set Ovw(O$Id,FOri) $TOri
     set Ovw(O$Id,FeatAff) {}
 
-    InitCentreOverview $Id
+    InitCentreOverview $Id $Vue
     bind $wc <Button-1> [list CentreOverview $Id %x %y]
 
     return
 }
 
 
-proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0}} {
-    global TabSF Ovw LNOrdali
+proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0} {Vue ""}} {
+    # Vue : data of an instance which is not displayed (VueDuMac)
+    global TabSF Ovw
 
     if {$DeBtn && ( [set Ovw(O$Id,Feat)] ne "automatic" ) } {
 	return
@@ -301,31 +258,32 @@ proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0}} {
 
     # the image is computed from the data of the current instance :
     # never for an overview of another instance
-    if {$Ovw(O$Id,Mac) != [MacCourant]} {
+    if {$Vue eq "" && $Ovw(O$Id,Mac) != [MacCourant]} {
 	return
+    }
+    if {$Vue ne ""} {
+	array set Tft [dict get $Vue Feats $ft]
     }
 
     # Calcul image de la feature
-    set Wdt [set Ovw(O$Id,Width)]
-    set Hgt [set Ovw(O$Id,Height)]
-    set img [image create photo]
-    $img blank
-
-    # one 'put' per pixel is slow (~100 us each, 37000 for a
-    # Cons- feature) : adjacent features of the same color are
-    # merged into runs, and consecutive rows with the same runs
-    # are drawn as one rectangle. Puts keep the features order.
-    set LNoms $LNOrdali
-    set y -1
-    set Lprev {}
-    set y0 0
-    foreach n $LNoms {
-	incr y
+    # adjacent features of the same color are merged into runs
+    # (color first last), one list per sequence, in the order of the
+    # features
+    set Lrows {}
+    foreach n $Ovw(O$Id,LNoms) {
 	set Lruns {}
-	if {[string trim $n] ne "" && [info exists TabSF($n,$ft)]} {
+	if {[string trim $n] eq ""} {
+	    set Lelt {}
+	} elseif {$Vue ne ""} {
+	    set Lelt [expr {[info exists Tft($n)] ? $Tft($n) : {}}]
+	} else {
+	    set Lelt [expr {[info exists TabSF($n,$ft)] ? $TabSF($n,$ft) : {}}]
+	}
+	if {$Lelt ne {}} {
 	    set rd ""
-	    foreach e [set TabSF($n,${ft})] {
-		DecortiqueUneFeature $e d f col score note
+	    foreach e $Lelt {
+		# as DecortiqueUneFeature (100000 calls for a Cons-)
+		lassign $e k d k f k col
 		if {$col eq ""} {continue}
 		if {$rd ne "" && $col eq $rc && $d == $rf + 1} {
 		    set rf $f
@@ -340,19 +298,9 @@ proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0}} {
 		lappend Lruns $rc $rd $rf
 	    }
 	}
-	if {$Lruns ne $Lprev} {
-	    # '-to' excludes x2 : the last column is f
-	    foreach {c d f} $Lprev {
-		$img put $c -to $d $y0 [expr {$f+1}] $y
-	    }
-	    set Lprev $Lruns
-	    set y0 $y
-	}
+	lappend Lrows $Lruns
     }
-    incr y
-    foreach {c d f} $Lprev {
-	$img put $c -to $d $y0 [expr {$f+1}] $y
-    }
+    set img [ImageDesPlages $Lrows]
     LRI::imgtransform $img -scalex $Ovw(O$Id,ScaOriX) -scaley $Ovw(O$Id,ScaOriY)
     if {[set Ovw(O$Id,ScaleTot)] != {}} {
 	set St [expr int(100*[join [set Ovw(O$Id,ScaleTot)] *])]
@@ -374,6 +322,95 @@ proc DessineFeatureSurOverview {Id w ft {Show 1} {DeBtn 0}} {
     update idletasks
 
     return
+}
+
+
+proc ImageDesPlages {Lrows} {
+    # transparent image with, for each line, colored runs : list of
+    # color, first and last column. The last ones are drawn over the
+    # first ones. The image stops at the last colored line and column.
+    # Built as a PNG (palette, color 0 transparent) : a 'put' takes
+    # 100 us, and a Cons- feature needs several thousands of them
+    set wdt 0
+    set hgt 0
+    set y 0
+    foreach Lruns $Lrows {
+	incr y
+	foreach {c d f} $Lruns {
+	    if {! [info exists Ic($c)]} {
+		set Ic($c) [expr {[array size Ic] + 1}]
+	    }
+	    if {$f >= $wdt} {
+		set wdt [expr {$f + 1}]
+	    }
+	    set hgt $y
+	}
+    }
+    if {! $hgt} {
+	return [image create photo]
+    }
+    if {[array size Ic] > 255} {
+	# more colors than a palette
+	set img [image create photo]
+	set y -1
+	foreach Lruns $Lrows {
+	    incr y
+	    foreach {c d f} $Lruns {
+		$img put $c -to $d $y [expr {$f+1}] [expr {$y+1}]
+	    }
+	}
+	return $img
+    }
+
+    set Pal(0) [binary format ccc 0 0 0]
+    foreach c [array names Ic] {
+	set Pal($Ic($c)) [binary format ccc {*}[lmap v [winfo rgb . $c] {expr {$v/256}}]]
+    }
+    set pal ""
+    for {set i 0} {$i <= [array size Ic]} {incr i} {
+	append pal $Pal($i)
+    }
+
+    set z [zlib stream compress -level 1]
+    set Lprev "-"
+    foreach Lruns [lrange $Lrows 0 $hgt-1] {
+	if {$Lruns ne $Lprev} {
+	    set Lprev $Lruns
+	    set row ""
+	    set lg 0
+	    foreach {c d f} $Lruns {
+		set x [format %c $Ic($c)]
+		if {$d >= $lg} {
+		    append row [string repeat \x00 [expr {$d-$lg}]] [string repeat $x [expr {$f-$d+1}]]
+		    set lg [expr {$f+1}]
+		} elseif {$f >= $d} {
+		    # over the runs already drawn
+		    if {$f >= $lg} {
+			append row [string repeat \x00 [expr {$f+1-$lg}]]
+			set lg [expr {$f+1}]
+		    }
+		    set row [string range $row 0 $d-1][string repeat $x [expr {$f-$d+1}]][string range $row $f+1 end]
+		}
+	    }
+	    # filter 0, then one byte per pixel
+	    set row [binary format ca$wdt 0 [binary format a* $row]]
+	}
+	$z put $row
+    }
+    $z finalize
+    set png [binary format c* {137 80 78 71 13 10 26 10}]
+    foreach {t d} [list \
+		       IHDR [binary format IIccccc $wdt $hgt 8 3 0 0 0] \
+		       PLTE $pal \
+		       tRNS [binary format c 0] \
+		       IDAT [$z get] \
+		       IEND ""] {
+	set d [binary format a4a* $t $d]
+	append png [binary format I [expr {[string length $d]-4}]] $d [binary format I [zlib crc32 $d]]
+    }
+    $z close
+
+    return [image create photo -format png -data $png]
 }
 
 
@@ -710,7 +747,8 @@ proc MetAJourDessinOverview {Id w {f None} {etat 1}} {
 }
 
 
-proc MetAJourFeaturesOverview {{Id ""} {n2 ""} {op ""}} {
+proc MetAJourFeaturesOverview {{Id ""} {n2 ""} {op ""} {Vue ""}} {
+    # Vue : data of an instance which is not displayed (VueDuMac)
     global Ovw ListeTypesDeFeatures
 
     # if called from a 'trace' statement
@@ -718,7 +756,11 @@ proc MetAJourFeaturesOverview {{Id ""} {n2 ""} {op ""}} {
 	set Id ""
     }
     
-    set LFeat $ListeTypesDeFeatures
+    if {$Vue eq ""} {
+	set LFeat $ListeTypesDeFeatures
+    } else {
+	set LFeat [dict get $Vue Types]
+    }
     set LFeat [linsert $LFeat 0 "None" "automatic"]
     set ic [lsearch $LFeat "Clear"]
     if {$ic != -1} {
@@ -752,9 +794,27 @@ proc MetAJourFeaturesOverview {{Id ""} {n2 ""} {op ""}} {
 }
 
 
-proc VisiblePartOfAlignment {} {
+proc VisiblePartOfAlignment {{Vue ""}} {
     lassign [$::NomTextSeq xview] fxm fxx
     lassign [$::NomTextSeq yview] fym fyx
+    if {$Vue ne ""} {
+	# instance not displayed : what the window would show of it,
+	# from its first sequence and column
+	set nx [dict get $Vue Width]
+	set ny [llength [dict get $Vue LNoms]]
+	if {$fxm == 0. && $fxx == 1.} {
+	    # whole sequences seen : size of the window in characters
+	    set vx [expr {[winfo width $::NomTextSeq]/max(1, [font measure [$::NomTextSeq cget -font] "A"])}]
+	} else {
+	    set vx [expr {round(($fxx-$fxm)*[LongueurDeLAlignement])}]
+	}
+	if {$fym == 0. && $fyx == 1.} {
+	    set vy [expr {[winfo height $::NomTextSeq]/max(1, [font metrics [$::NomTextSeq cget -font] -linespace])}]
+	} else {
+	    set vy [expr {round(($fyx-$fym)*[llength $::LNOrdali])}]
+	}
+	return [list 0. 0. [expr {min($vx, $nx)}] [expr {min($vy, $ny)}]]
+    }
     set Lgt [LongueurDeLAlignement]
     set xm [expr {$Lgt*$fxm}]
     set xx [expr {$Lgt*$fxx}]
@@ -854,9 +914,77 @@ proc AfficheFenetreOverview {Id} {
 }
 
 
-proc AfficheOverview {{Restore {}}} {
+proc VueDuMac {mac Lft} {
+    # What is needed to draw an overview of an instance without displaying
+    # it, read in the db as CreeVue does :
+    #   Mac LNDG SDG       instance, groups
+    #   LNoms LSeqs Width  lines of the alignment (names, sequences), columns
+    #   Types              features of the instance
+    #   Feats              feature (those of Lft) -> sequence -> elements
+    # Returns an empty string when CreeVue must compute something (feature
+    # of a conservation which is not in the db).
+    global db ListeTypesDeFeatures
+
+    set LNDG [ReordonneGroupes [GroupesDuMac $mac SDG]]
+    foreach {n s} [$db eval {select sa.seqname, sa.seq from seqali as sa, ln_snapshot_seqali as lms where lms.pk_snap=$mac and lms.pk_seqali=sa.pk_seqali}] {
+	set Sequences($n) $s
+    }
+    lassign [NomsEtSeqsParGroupe $LNDG SDG Sequences] LNoms LSeqs
+    set wdt [tcl::mathfunc::max {*}[lmap s $LSeqs {string length $s}]]
+
+    set Types [lsort [$db eval {select distinct fi.ftype from ln_snapshot_seqali as lms
+	cross join ln_seqali_featali as lsf cross join featali as fi
+	where lms.pk_snap=$mac and lsf.pk_snap=$mac and lsf.pk_seqali=lms.pk_seqali and fi.pk_featali=lsf.pk_featali}]]
+    foreach nom [$db eval {select name from colmeasure where pk_snap=$mac}] {
+	if {[string range $nom 0 3] ne "Cons"} {
+	    set nom "Cons-$nom"
+	}
+	if {$nom ni $Types} {
+	    return ""
+	}
+    }
+
+    set Feats [dict create]
+    foreach ft $Lft {
+	if {$ft ni $Types} {
+	    continue
+	}
+	unset -nocomplain T
+	$db eval {select sa.seqname as n, fi.fstart as d, fi.fstop as f, fi.fcolor as c, fi.fscore as s, fi.fnote as t, fi.fcsys as y
+	    from ln_snapshot_seqali as lms cross join seqali as sa
+	    cross join ln_seqali_featali as lsf cross join featali as fi
+	    where lms.pk_snap=$mac and sa.pk_seqali=lms.pk_seqali
+	    and lsf.pk_snap=$mac and lsf.pk_seqali=lms.pk_seqali
+	    and fi.pk_featali=lsf.pk_featali and fi.ftype=$ft
+	    order by lsf.pk_snap, lsf.pk_seqali, lsf.pk_featali} {
+	    lappend T($n) [list fstart $d fstop $f fcolor $c fscore $s fnote $t fcsys $y]
+	}
+	if {[string match "Cons-*" $ft]} {
+	    # ORD saved before the fix of the doubled conservation
+	    # features (CreeVue) : each element once, order kept
+	    foreach n [array names T] {
+		if {[llength [lsort -unique $T($n)]] != [llength $T($n)]} {
+		    set Vu [dict create]
+		    foreach e $T($n) {
+			dict set Vu $e 1
+		    }
+		    set T($n) [dict keys $Vu]
+		}
+	    }
+	}
+	dict set Feats $ft [array get T]
+    }
+
+    return [dict create Mac $mac LNDG $LNDG SDG [array get SDG] \
+		LNoms $LNoms LSeqs $LSeqs Width $wdt Types $Types Feats $Feats]
+}
+
+
+proc AfficheOverview {{Restore {}} {Vue {}}} {
     # Restore : settings of an overview saved in an ORD file
     # (RestaureFenetresORD) : Feat FeatAff ShowRegion ShowAnno ScaleTot
+    # Vue : data of an instance which is not displayed (VueDuMac), the
+    # current instance by default
     global Ovw FrmBtnFea LNDG SDG ListeTypesDeFeatures
 
     # alignement vide
@@ -888,25 +1016,33 @@ proc AfficheOverview {{Restore {}}} {
     if {[info exists ::WOrdali(BoutAnno)] && [winfo exists $::WOrdali(BoutAnno)]} {
 	set Ovw(O$Id,ShowAnno) [EtatBouton $::WOrdali(BoutAnno)]
     }
-    set Ovw(O$Id,Mac) [MacCourant]
-    set Ovw(O$Id,LGroupes) $LNDG
-    set Ovw(O$Id,LSeqGroupes) [array get SDG]
+    if {$Vue eq ""} {
+	set Ovw(O$Id,Mac) [MacCourant]
+	set Ovw(O$Id,LGroupes) $LNDG
+	set Ovw(O$Id,LSeqGroupes) [array get SDG]
+	set Types $ListeTypesDeFeatures
+    } else {
+	set Ovw(O$Id,Mac) [dict get $Vue Mac]
+	set Ovw(O$Id,LGroupes) [dict get $Vue LNDG]
+	set Ovw(O$Id,LSeqGroupes) [dict get $Vue SDG]
+	set Types [dict get $Vue Types]
+    }
     foreach k {Feat ShowRegion ShowAnno ScaleTot} {
 	if {[dict exists $Restore $k]} {
 	    set Ovw(O$Id,$k) [dict get $Restore $k]
 	}
     }
-    if {$Ovw(O$Id,Feat) ni [concat None automatic $ListeTypesDeFeatures]} {
+    if {$Ovw(O$Id,Feat) ni [concat None automatic $Types]} {
 	set Ovw(O$Id,Feat) "automatic"
     }
     set Ovw(O$Id,FeatPrec) $Ovw(O$Id,Feat)
 
-    MetAJourFeaturesOverview $Id
+    MetAJourFeaturesOverview $Id "" "" $Vue
 
     # Create overview window
     set w [AfficheFenetreOverview $Id]
 
-    CalculeOverview $Id
+    CalculeOverview $Id $Vue
     DessineAnnotationsSurOverview $Id
 
     # Display the feautres currently displayed on the 
@@ -914,8 +1050,8 @@ proc AfficheOverview {{Restore {}}} {
     # when it was saved
     if {[dict exists $Restore FeatAff]} {
 	foreach f [dict get $Restore FeatAff] {
-	    if {$f in $ListeTypesDeFeatures} {
-		DessineFeatureSurOverview $Id "" $f 1
+	    if {$f in $Types} {
+		DessineFeatureSurOverview $Id "" $f 1 0 $Vue
 	    }
 	}
 	if {! $Ovw(O$Id,ShowRegion)} {
