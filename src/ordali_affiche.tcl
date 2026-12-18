@@ -8629,7 +8629,7 @@ proc MiseAJourMac {{args ""}} {
 	set ::ZoneTree {}
 	set ::ZoneSuperposition {}
 
-	set LongueurTotale [LongueurMac]
+	set LongueurTotale [LongueurDeLAlignement]
 	#InfosDesPDB
     
 	# PCI computed now only for small alignments (SeuilPCI)
@@ -8650,9 +8650,10 @@ proc MiseAJourMac {{args ""}} {
     
 	ChangeNomsAff
 	AdjustNamesWidgetWidth
-	# the default mapping is set on the emptied widget : biotext
-	# "sequences" maps the new sequences, "mapping" maps again all
-	# the rows displayed (250 million cells, 3 s, were mapped twice)
+	# the default mapping comes before the new sequences : biotext
+	# "sequences" maps them. "mapping" maps again the sequences
+	# still displayed (only the first row is deleted here), except
+	# since biotext of 2026-12-17 when only the colors change
 	if {[ModeI]} {
 	    EffaceWNomsWSeqs
 	}
@@ -8688,6 +8689,7 @@ proc MiseAJourMac {{args ""}} {
 	RafraichitAnnotations
 	RafraichitAnnotationsOverviews
     } finally {
+	OublieComptes
 	FaireLaSuite
     }
 

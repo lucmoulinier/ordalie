@@ -113,9 +113,21 @@ proc NomsPris {} {
 }
 
 
-proc DefautsInfosSeq {n} {
+proc TablesInfosSeqs {{Lt ""}} {
+    # tables of information of the sequences. The procs below are called
+    # for each sequence of an instance : the caller gives them this list
+    # (Lt), asked once ("info globals" looks at all the variables of
+    # Ordalie : 3 s for 5000 sequences)
+    if {$Lt ne ""} {
+	return $Lt
+    }
+    return [info globals "TD*"]
+}
+
+
+proc DefautsInfosSeq {n {Lt ""}} {
     # default information for what is not known of sequence n
-    foreach t [info globals "TD*"] {
+    foreach t [TablesInfosSeqs $Lt] {
 	global $t
 	# (TDesCompos and TDesLength are computed when they are missing)
 	if {$t in {TDesPCI TDesCompos TDesLength}} {
@@ -139,10 +151,10 @@ proc DefautsInfosSeq {n} {
 }
 
 
-proc InfosEnMemoire {n} {
+proc InfosEnMemoire {n {Lt ""}} {
     # everything the tables TD* know about sequence n : {table value ...}
     set L {}
-    foreach t [info globals "TD*"] {
+    foreach t [TablesInfosSeqs $Lt] {
 	global $t
 	if {$t eq "TDesPCI"} {
 	    continue
@@ -169,11 +181,11 @@ proc RemetInfosEnMemoire {n L} {
 }
 
 
-proc OublieInfosSeq {n} {
+proc OublieInfosSeq {n {Lt ""}} {
     # removes sequence n from the tables of information
     global PkSeqinfo Warn
 
-    foreach t [info globals "TD*"] {
+    foreach t [TablesInfosSeqs $Lt] {
 	global $t
 	if {$t eq "TDesPCI"} {
 	    continue
@@ -199,7 +211,7 @@ proc OublieInfosSeq {n} {
 }
 
 
-proc RangeInfosSeq {n} {
+proc RangeInfosSeq {n {Lt ""}} {
     # sequence n is not in the displayed instance : its information is
     # put aside, with what is not in the db (score, status ...), for
     # the instances that have it
@@ -207,33 +219,34 @@ proc RangeInfosSeq {n} {
 
     if {[info exists PkSeqinfo($n)]} {
 	lassign $PkSeqinfo($n) pk sqn propre
-	set InfosSeqsHors($pk,$sqn) [InfosEnMemoire $n]
+	set InfosSeqsHors($pk,$sqn) [InfosEnMemoire $n $Lt]
     }
-    OublieInfosSeq $n
+    OublieInfosSeq $n $Lt
 
     return
 }
 
 
-proc LitInfosSeqDansBase {n pk sqn} {
+proc LitInfosSeqDansBase {n pk sqn {Lt ""}} {
     # record pk -> tables TD* for sequence n, named sqn in the instance
-    global db PkSeqinfo InfosSeqsHors {*}[info globals "TD*"]
+    set Lt [TablesInfosSeqs $Lt]
+    global db PkSeqinfo InfosSeqsHors {*}$Lt
 
-    OublieInfosSeq $n
+    OublieInfosSeq $n $Lt
     if {[info exists InfosSeqsHors($pk,$sqn)]} {
 	RemetInfosEnMemoire $n $InfosSeqsHors($pk,$sqn)
 	unset InfosSeqsHors($pk,$sqn)
 	set TDesSeqnames($n) $sqn
 	set propre [$db eval {select count(*) from seqinfo where pk_seqinfo=$pk and seqname=$sqn}]
 	set PkSeqinfo($n) [list $pk $sqn $propre]
-	DefautsInfosSeq $n
+	DefautsInfosSeq $n $Lt
 	return
     }
 
-    set Lt [dict keys [ColonnesSeqinfo]]
+    set Ltc [dict keys [ColonnesSeqinfo]]
     set Lc [dict values [ColonnesSeqinfo]]
     set Lv [$db eval "select [join $Lc ,] from seqinfo where pk_seqinfo=\$pk"]
-    foreach t $Lt v $Lv {
+    foreach t $Ltc v $Lv {
 	set ${t}($n) $v
     }
     set propre [expr {$TDesSeqnames($n) eq $sqn}]
@@ -243,7 +256,7 @@ proc LitInfosSeqDansBase {n pk sqn} {
     lassign $GenreEspece Genre Espece
     set TDesGS($n) "[string range $Genre 0 3].[string range $Espece 0 3]"
     set PkSeqinfo($n) [list $pk $sqn $propre]
-    DefautsInfosSeq $n
+    DefautsInfosSeq $n $Lt
 
     return
 }
@@ -271,9 +284,10 @@ proc ChargeInfosSeqsDuMac {} {
 	set Dedans($sqn) 1
     }
 
+    set Lt [TablesInfosSeqs]
     foreach n [array names TDesSeqnames] {
 	if {! [info exists Dedans($n)]} {
-	    RangeInfosSeq $n
+	    RangeInfosSeq $n $Lt
 	}
     }
     foreach {sqn pk nom} $L {
@@ -288,9 +302,9 @@ proc ChargeInfosSeqsDuMac {} {
 	    continue
 	} elseif {[info exists PkSeqinfo($sqn)]} {
 	    # another sequence has this name in this instance
-	    RangeInfosSeq $sqn
+	    RangeInfosSeq $sqn $Lt
 	}
-	LitInfosSeqDansBase $sqn $pk $sqn
+	LitInfosSeqDansBase $sqn $pk $sqn $Lt
     }
 
     if {[TypeAli] eq "ORD"} {
@@ -315,9 +329,10 @@ proc OublieSeqsNonAffichees {} {
     foreach n [NomsAffichesTrim] {
 	set Ici($n) 1
     }
+    set Lt [TablesInfosSeqs]
     foreach n [array names TDesSeqnames] {
 	if {! [info exists Ici($n)]} {
-	    RangeInfosSeq $n
+	    RangeInfosSeq $n $Lt
 	}
     }
 

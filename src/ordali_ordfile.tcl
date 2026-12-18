@@ -140,20 +140,80 @@ namespace eval ordfile {
     }
 
 
-    proc DecortiqueUnORD {file} {
-	set results {}
-	
-	set tar [gunzip_file $file]
-	set pos 0
-	
-	while {1} {
-	    set entry [tar_read_file tar pos]
-	    if {$entry eq ""} {
+    # ============================================================
+    # Read a .tar.gz archive straight from its gzip stream.
+    #
+    # Returns {name blob name blob ...}
+    #
+    # Each entry is unzipped in its own string : with the whole
+    # archive unzipped first (gunzip_file), the database was copied
+    # out of it (1 s and 750 Mb more for 5000 sequences x 50000
+    # columns). The archive is read to its end before anything is
+    # used : a damaged or cut file gives an error here.
+    # ============================================================
+    proc gz_get {z size} {
+	set data [$z get $size]
+	while {[string length $data] < $size} {
+	    set plus [$z get [expr {$size - [string length $data]}]]
+	    if {$plus eq ""} {
 		break
 	    }
-	    
-	    set name [dict get $entry name]
-	    set data [dict get $entry blob]
+	    append data $plus
+	}
+
+	return $data
+    }
+
+
+    proc read_tar_gz {file} {
+	set f [open $file rb]
+	set gz [read $f]
+	close $f
+
+	set entries {}
+	set z [zlib stream gunzip]
+	try {
+	    $z put -finalize $gz
+	    unset gz
+	    while {1} {
+		set hdr [gz_get $z 512]
+		set pos 0
+		set info [tar_read_header hdr pos]
+		if {$info eq ""} {
+		    break
+		}
+		set size [dict get $info size]
+		set blob [gz_get $z $size]
+		if {[string length $blob] != $size} {
+		    error "unexpected end of file"
+		}
+		lappend entries [dict get $info name] $blob
+		unset blob
+		gz_get $z [expr {(512 - ($size % 512)) % 512}]
+	    }
+	    # up to the end, where the checksum is
+	    while {[$z get 65536] ne ""} {}
+	    if {! [$z eof]} {
+		error "unexpected end of file"
+	    }
+	} finally {
+	    $z close
+	}
+
+	return $entries
+    }
+
+
+    proc DecortiqueUnORD {file} {
+	set entries [read_tar_gz $file]
+	if {"main" ni [dict keys $entries]} {
+	    error "no database in the file"
+	}
+	
+	while {[llength $entries]} {
+	    # (an entry used is freed at once)
+	    lassign $entries name data
+	    set entries [lrange $entries 2 end]
 
 	    if {$name eq "main"} {
 		# main ordalie database
@@ -177,9 +237,8 @@ namespace eval ordfile {
 		::$name deserializeDB $data
 		::$name new $name "" 1
 	    }
+	    unset data
 	}
-	
-	unset tar
 
 	UpdateFromOrdaliDB
 	
@@ -311,6 +370,7 @@ namespace eval ordfile {
 	    lassign $item name blobOrDb
 	    if {$name eq "main"} {
 		global db
+		AllegeIndexSeqali $db
 		set blob [SqliteSerialize $db]
 	    } else {
 		set blob $blobOrDb
@@ -460,6 +520,28 @@ proc SqliteSerialize {h} {
     file delete $tmpName
 
     return $blob
+}
+
+
+proc AllegeIndexSeqali {h} {
+    # ORD saved before 2026-12-17 : the index of seqali had a copy of all
+    # the sequences, a third of the file, of no use (the sequences are
+    # read by pk_seqali). Replaced once, when the file is saved : it is
+    # then smaller, and faster to save and to open.
+    set sql [$h onecolumn {select sql from sqlite_master where type='index' and name='idx_seqali'}]
+    if {! [regexp {,\s*seq\s*\)} $sql]} {
+	return
+    }
+    if {[catch {
+	$h eval {drop index idx_seqali}
+	$h eval {create index idx_seqali on seqali (pk_seqali, pk_seqinfo, seqname)}
+	# gives the place back
+	$h eval {vacuum}
+    } Msg]} {
+	puts "AllegeIndexSeqali : $Msg"
+    }
+
+    return
 }
 
 

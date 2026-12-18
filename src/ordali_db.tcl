@@ -298,7 +298,8 @@ proc RemplitOrdaliDB {} {
 
     # Creation des Index
     $db eval {create index idx_seqinfo on seqinfo (pk_seqinfo, seqname, access)}
-    $db eval {create index idx_seqali on seqali (pk_seqali, pk_seqinfo, seqname, seq)}
+    # (not seq : the index had a copy of all the sequences)
+    $db eval {create index idx_seqali on seqali (pk_seqali, pk_seqinfo, seqname)}
     $db eval {create index idx_ln_seqali_featali on ln_seqali_featali (pk_snap, pk_seqali, pk_featali)}
     $db eval {create index idx_featali on featali (pk_featali, ftype, fstart, fstop, fscore, fnote, fcsys)}
     $db eval {create index idx_ln_snapshot_seqali on ln_snapshot_seqali (pk_snap, pk_seqali)}
@@ -405,6 +406,9 @@ proc UpdateFromOrdaliDB {} {
 	}
     }
 
+    # compositions left by another file are not kept : CreeVue computes
+    # those of this one
+    unset -nocomplain ::TDesCompos
     CreeVue
 
     # infos not stored in seqinfo : rebuild them as
@@ -448,12 +452,17 @@ proc UpdateFromOrdaliDB {} {
 
     if {! $::Defauts(IsGenome)} {
 	# compositions are not stored in the ORD (Sequences
-	# Information window, log, copy of a sequence)
-	CalculeComposition 1
+	# Information window, log, copy of a sequence). Already computed
+	# by CreeVue : only the missing ones (it was done twice)
+	CalculeComposition
 	#CalculeMolecularWeight
 
-	LogSeqInfoGlobales
-	LogLesCompositions
+	# (with a window, MiseAJourMac writes them at the first display :
+	# they were twice in the log)
+	if {! [ModeI]} {
+	    LogSeqInfoGlobales
+	    LogLesCompositions
+	}
     }
 
     # trees and overviews : RestaureFenetresORD, once the main

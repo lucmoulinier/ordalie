@@ -587,9 +587,9 @@ proc LogPCI {{what "global"} {OnlyStats 0}} {
 	array set TPCI $LTPCI
     }
 
-    set Lkeys [array names TPCI]
-    set lg [PlusLongEltDe $Lkeys]
-    incr lg 3
+    # width of "name - name" : the keys name,name of TPCI, and 3 more
+    set lg [PlusLongEltDe $SDG(GroupeToutLeMonde)]
+    set lg [expr {2*$lg + 1 + 3}]
 
     array set TRes {}
     set TRes(ListeG) $LdesG
@@ -615,15 +615,24 @@ proc LogPCI {{what "global"} {OnlyStats 0}} {
 	# min et max
 	set min 999. ; set max -999.
 	set pmn "" ; set pmx ""
+	# the pairs are only printed for the groups, below : not
+	# formatted for the whole alignment (0.5 s for 500 sequences)
+	set AvecPaires [expr {! $OnlyStats && $g ne "All"}]
+	# structures : not in the statistics
+	foreach n $Ln {
+	    set EstPDB($n) [expr {[string first "PDB_" $n] > -1}]
+	}
 	set m 0.0 ; set m2 0.0
 	set i 1 ; set npairs 0
 	foreach n1 [lrange $Ln 0 end-1] {
 	    foreach n2 [lrange $Ln $i end] {
 		set pc [lindex $TPCI($n1,$n2) 0]
 		set pc [expr {100.*$pc}]
-		lappend txt [format "%${lg}s %6.1f" "$n1 - $n2" $pc]
+		if {$AvecPaires} {
+		    lappend txt [format "%${lg}s %6.1f" "$n1 - $n2" $pc]
+		}
 
-		if {[string first "PDB_" $n1] == -1 && [string first "PDB_" $n2] == -1} {
+		if {! $EstPDB($n1) && ! $EstPDB($n2)} {
 		    set m  [expr {$m + $pc}]
 		    set m2 [expr {$m2 + $pc*$pc}]
 		    incr npairs
@@ -854,24 +863,22 @@ proc CalculeLesPCIGenerique {Lnmsq {aTPCI ""} {symmetric 1}} {
 	# compute the half-matrix by default
 	set Lpci [Ccode_Pairwise $LSeq]
 
+	# (keys are not split : a name may have commas)
 	set ix 0 ; set j 1
 	foreach n1 [lrange $LNom 0 end-1] {
 	    foreach n2 [lrange $LNom $j end] {
-		set TPCI($n1,$n2) [lindex $Lpci $ix]
+		set e [lindex $Lpci $ix]
+		set TPCI($n1,$n2) $e
+		if {$symmetric} {
+		    set TPCI($n2,$n1) $e
+		}
 		incr ix
 	    }
 	    incr j
 	}
+	unset Lpci
 	
 	if {$symmetric} {
-	    # (keys are not split : a name may have commas)
-	    set j 1
-	    foreach n1 [lrange $LNom 0 end-1] {
-		foreach n2 [lrange $LNom $j end] {
-		    set TPCI($n2,$n1) $TPCI($n1,$n2)
-		}
-		incr j
-	    }
 	    foreach n $LNom s $LSeq {
 		set l [string length [string map {"\." ""} $s]]
 		set TPCI($n,$n) [list 1.0 $l $l 1.0]
@@ -1347,7 +1354,7 @@ proc FermeFichier {{DoSave "nosave"}} {
     set Mode [set Defauts(Mode)]
 
     #DetruitVariablesSaufDepart
-    foreach v {Sequences LNOrdali LSOrdali LNSeqlab LSSeqlab TabSF LNDG SDG ListeTypesDeFeatures TColScore AliOutputFormat AliOutputFile Abr Ovw ScoreMeth ListeScores GroupeDeLaSequence HashPDB LTPCI TPCI LesNomsDesSeqOri LesPoidsDesSequences LesSeqsDuGroupe ListeDesMacs NomsAffiches SeqOri TEdit Warn nseqCurr EFeat StrucAVoir Liste3dMol ZoneSelect ZonePCI ZoneSuperposition EquivalenceZone Anno Clus Chrc LFeatCourantes PLesNoms PLesSeqs PLesLong ListeSeqsGroupees PileModes TDesCompos TypeSeq} {
+    foreach v {Sequences LNOrdali LSOrdali LNSeqlab LSSeqlab TabSF LNDG SDG ListeTypesDeFeatures TColScore AliOutputFormat AliOutputFile Abr Ovw ScoreMeth ListeScores GroupeDeLaSequence HashPDB LTPCI TPCI LesNomsDesSeqOri LesPoidsDesSequences LesSeqsDuGroupe ListeDesMacs NomsAffiches SeqOri TEdit Warn nseqCurr EFeat StrucAVoir Liste3dMol ZoneSelect ZonePCI ZoneSuperposition EquivalenceZone Anno Clus Chrc LFeatCourantes PLesNoms PLesSeqs PLesLong ListeSeqsGroupees PileModes TDesCompos ComptesSeqs TypeSeq} {
 	global $v
 	unset -nocomplain $v
     }

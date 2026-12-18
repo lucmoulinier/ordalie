@@ -1828,19 +1828,87 @@ proc InitPosSeqGenGenSeq_OLD {} {
 }
 
 
+proc CompteResidus {s} {
+    # number of each character of s, read once : {char count ...}
+    # (tclordalie). The composition, the length without gaps, the type
+    # and the unusual residues of a sequence all come from it : each one
+    # read the sequence again, up to 20 times (30 s at the opening of
+    # 5000 sequences x 50000 columns)
+    if {[info commands ::Ccode_CompteResidus] ne ""} {
+	set L [Ccode_CompteResidus $s]
+	if {[llength $L]} {
+	    return $L
+	}
+    }
+
+    # library before 2026-12-17, characters other than ASCII : each
+    # character found is taken away, the sequence gets shorter
+    set L {}
+    set lg [string length $s]
+    while {$lg} {
+	set c [string index $s 0]
+	set s [string map [list $c ""] $s]
+	set l [string length $s]
+	lappend L $c [expr {$lg - $l}]
+	set lg $l
+    }
+
+    return $L
+}
+
+
+proc ComptesDeSeq {n s} {
+    # CompteResidus of s, sequence of n. Kept while an instance is
+    # loaded (OublieComptes), with the sequence : counted again when it
+    # is not the same
+    global ComptesSeqs
+
+    if {[info exists ComptesSeqs($n)] && [lindex $ComptesSeqs($n) 0] eq $s} {
+	return [lindex $ComptesSeqs($n) 1]
+    }
+    set L [CompteResidus $s]
+    set ComptesSeqs($n) [list $s $L]
+
+    return $L
+}
+
+
+proc OublieComptes {} {
+    unset -nocomplain ::ComptesSeqs
+
+    return
+}
+
+
+proc LongueurSans {Comptes Lcar} {
+    # number of characters counted, without those of Lcar
+    set l 0
+    foreach {c n} $Comptes {
+	if {$c ni $Lcar} {
+	    incr l $n
+	}
+    }
+
+    return $l
+}
+
+
 proc DefinitTypeSeq {seq} {
-    set seq [string map {"\." "" "\n" "" "Z" "" " " "" "X" ""} $seq]
-    set Lseq [string length $seq]
-    set No [regsub -all "O"  $seq "" seq]
-    set Lwat [string length $seq]
+    return [TypeDesComptes [CompteResidus $seq]]
+}
+
+
+proc TypeDesComptes {Comptes} {
+    # type of the sequence(s) counted by CompteResidus
+    set Lseq [LongueurSans $Comptes {. "\n" Z " " X}]
+    set Lwat [LongueurSans $Comptes {. "\n" Z " " X O}]
     
     if {$Lwat == 0} {
 	return "Water"
     }
     
     # Nucleic Acid ?
-    set seq [string map {"A" "" "C" "" "G" "" "T" "" "U" "" "N" ""} $seq]
-    set Lnuc [string length $seq]
+    set Lnuc [LongueurSans $Comptes {. "\n" Z " " X O A C G T U N}]
     set water [expr {double($Lwat)/$Lseq}]
     set ratio [expr {double($Lnuc)/$Lseq}]
     
@@ -1861,16 +1929,16 @@ proc DefinitTypeAlignement {} {
 
     if {[info exists TypeSeq]} {return}
 
-    set seq ""
+    array set Tot {}
     foreach s $LNOrdali {
 	# empty names : group separators (ORD file)
 	if {[string trim $s] eq ""} {continue}
-	if {[string trim [set Sequences($s)]] ne ""} {
-	    append seq [set Sequences($s)]
+	foreach {c n} [ComptesDeSeq $s $Sequences($s)] {
+	    incr Tot($c) $n
 	}
     }
 
-    set rep [DefinitTypeSeq $seq]
+    set rep [TypeDesComptes [array get Tot]]
     if {$rep eq "DNA"} {
 	set TypeSeq "DNA"
 	set ListeDesAcidesAmines {A C G T U N Z}
@@ -2178,40 +2246,34 @@ proc TraiteAABizarres {{force 0}} {
 	    set val 0
 	    # DNA or RNA : U and B are bases, not amino acids. No message,
 	    # but the computations made for proteins remain unavailable
-	    if {[regexp {[BU]} $s] && [DefinitTypeSeq [string map {"." "" "-" ""} $s]] eq "DNA"} {
-		set Warn($n) 1
-		continue
+	    array unset Nb
+	    array set Nb [ComptesDeSeq $n $s]
+	    if {[info exists Nb(B)] || [info exists Nb(U)]} {
+		set Lc {}
+		foreach {c i} [array get Nb] {
+		    if {$c ne "-"} {
+			lappend Lc $c $i
+		    }
+		}
+		if {[TypeDesComptes $Lc] eq "DNA"} {
+		    set Warn($n) 1
+		    continue
+		}
 	    }
-	    switch -regexp $s {
-		{B} {
+	    # only the first kind found is told
+	    foreach a {B Z U X J O} {
+		if {[info exists Nb($a)]} {
 		    set val 1
-		    lappend Warn(B) $n
+		    lappend Warn($a) $n
+		    break
 		}
-		{Z} {
-		    set val 1
-		    lappend Warn(Z) $n
-		}
-		{U} {
-		    set val 1
-		    lappend Warn(U) $n
-		}
-		{X} {
-		    set val 1
-		    lappend Warn(X) $n
-		}
-		{J} {
-		    set val 1
-		    lappend Warn(J) $n
-		}
-		{O} {
-		    set val 1
-		    lappend Warn(O) $n
-		}
-		{[0-9]} {
+	    }
+	    if {! $val} {
+		set Lcar [array names Nb]
+		if {[lsearch -regexp $Lcar {^[0-9]$}] > -1} {
 		    set val 1
 		    lappend Warn(Numbers) $n
-		}
-		{[^a-zA-Z0-9\.-]} {
+		} elseif {[lsearch -regexp $Lcar {^[^a-zA-Z0-9.-]$}] > -1} {
 		    set val 1
 		    set Warn(Unknown) $n
 		}
@@ -2551,12 +2613,13 @@ proc DonneCompositionDe {n {s ""}} {
 	set i [lsearch -exact $::LNOrdali $n]
 	set s [lindex $::LSOrdali $i]
     }
-    set s [string map [list "-" "" "Z" "" "X" "" "." ""] $s]
+    set Comptes [ComptesDeSeq $n $s]
 
-    set ln [string length $s]
+    set ln [LongueurSans $Comptes {- Z X .}]
     if {! $ln} {return ""}
+    array set Nb $Comptes
     foreach a {A C D E F G H I K L M N P Q R S T V W Y} {
-	set pa [expr {100.*([string length $s] - [string length [string map [list $a ""] $s]])/$ln}]
+	set pa [expr {[info exists Nb($a)] ? 100.*$Nb($a)/$ln : 0.0}]
 	lappend Lf $pa
     }
 
@@ -2564,19 +2627,21 @@ proc DonneCompositionDe {n {s ""}} {
 }
 
 
-proc DonnePhysicoChimieDe {n {s ""}} {
-    if {$s eq ""} {
-	set i [lsearch -exact $::LNOrdali $n]
-	set s [lindex $::LSOrdali $i]
+proc DonnePhysicoChimieDe {n {s ""} {Compo ""}} {
+    # Compo : composition of this sequence (DonneCompositionDe), if it is
+    # already known. The classes are sums of its percentages (counting
+    # them with regsub was most of the opening time of a large ORD)
+    if {$Compo eq ""} {
+	set Compo [DonneCompositionDe $n $s]
     }
-    set s [string map [list "-" "" "Z" "" "X" "" "." ""] $s]
+    if {$Compo eq ""} {return ""}
 
-    set ln [string length $s]
-    if {! $ln} {return ""}
-    foreach a {"A|I|L|M|V" "K|R|H" "D|E|Q|N" "F|Y|W" "P|G|S|T"} {
-	set pa [expr {100.*[regsub -all "$a" $s "" s]/$ln}]
-	lappend Lf $pa
-    }
+    lassign $Compo A C D E F G H I K L M N P Q R S T V W Y
+    lappend Lf [expr {$A+$I+$L+$M+$V}]
+    lappend Lf [expr {$K+$R+$H}]
+    lappend Lf [expr {$D+$E+$Q+$N}]
+    lappend Lf [expr {$F+$Y+$W}]
+    lappend Lf [expr {$P+$G+$S+$T}]
 
     return $Lf
 }
@@ -2585,12 +2650,12 @@ proc DonnePhysicoChimieDe {n {s ""}} {
 proc CalculeComposition {{force 0}} {
     global TDesCompos LNOrdali LSOrdali
 
-    foreach n $LNOrdali {
+    foreach n $LNOrdali s $LSOrdali {
 	if {[string trim $n] eq ""} {continue}
 
 	if {! [info exists TDesCompos($n,aa)] || $force} {
-	    set TDesCompos($n,aa) [DonneCompositionDe $n]
-	    set TDesCompos($n,pc) [DonnePhysicoChimieDe $n]
+	    set TDesCompos($n,aa) [DonneCompositionDe $n $s]
+	    set TDesCompos($n,pc) [DonnePhysicoChimieDe $n "" $TDesCompos($n,aa)]
 	}
     }
 
@@ -2744,8 +2809,7 @@ proc CalculeLength {args} {
 	set Lnoms [array names Sequences]
     }
     foreach k $Lnoms {
-	set s [string map {"." "" - "" ~ ""} $Sequences($k)]
-	set TDesLength($k) [string length $s]
+	set TDesLength($k) [LongueurSans [ComptesDeSeq $k $Sequences($k)] {. - ~}]
     }
 
     return
@@ -2887,8 +2951,7 @@ proc LogSeqInfoGlobales {} {
 	    continue
 	}
 	    
-	set s [string map {"." "" "Z" ""} $s]
-	set l [string length $s]
+	set l [LongueurSans [ComptesDeSeq $n $s] {. Z}]
 	if {$l > $lmax} {
 	    set lmax $l
 	    set nmax $n
@@ -2913,8 +2976,7 @@ proc LogSeqInfoGlobales {} {
 	}
 
 	set ac [set TDesAccess($n)]
-	set s [string map [list "." "" "Z" ""] $s]
-	set l [string length $s]
+	set l [LongueurSans [ComptesDeSeq $n $s] {. Z}]
 	AuLog @row $n $ac $l [format %.3f [set TDesMolW($n)]] [format %6.3f [set TDespI($n)]] [format %6.3f [set TDesHydro($n)]]
     }
     AuLog @end
