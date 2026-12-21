@@ -155,6 +155,28 @@ proc MakeLink {linkPath target} {
     return 1
 }
 
+# Let all the users of the machine read $path and what it contains, and run the
+# programs. Without this, a restrictive umask (077) when the archive is unpacked
+# or during this installation makes ORDALIE unusable for the other users.
+# The symbolic links are left alone.
+proc OpenToAll {path} {
+    file lstat $path st
+    if {$st(type) eq "link"} {
+        return
+    }
+    if {$st(type) eq "directory"} {
+        file attributes $path -permissions go+rx
+        foreach f [glob -nocomplain -directory $path -- *] {
+            OpenToAll $f
+        }
+    } elseif {$st(mode) & 64} {
+        # 64 : x for the owner
+        file attributes $path -permissions go+rx
+    } else {
+        file attributes $path -permissions go+r
+    }
+}
+
 # ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
@@ -207,7 +229,7 @@ while {! $ok} {
             if {! [file isdirectory $instDir]} {
                 puts "\nError !\nThe $instDir directory does not exist !\nChoose another installation directory"
             } elseif {! [file writable $instDir]} {
-                puts "\nError !\nYou have no write permission in $instDir !\nChoose another installation directory (or run this script with the required privileges)"
+                puts "\nError !\nYou have no write permission in $instDir !\nChoose another installation directory or run this script as administrator, for example :\n\n    sudo [ShQuote [file join $SrcDir install.tcl]]"
             } else {
                 set instBinDir [GetBinDir $instDir]
                 if {$instBinDir eq ""} {
@@ -313,6 +335,11 @@ if {[catch {
 } msg]} {
     puts "\nError ! Copy of the files failed :\n$msg"
     exit 1
+}
+
+# /usr/local or another directory : for all the users
+if {$rep ne "h" && [catch {OpenToAll $OrdalieDir} msg]} {
+    puts "Warning : the other users of this computer may not be able to run ORDALIE :\n$msg"
 }
 
 # the spinoff programs : links to the executable. Ordalie runs the program
