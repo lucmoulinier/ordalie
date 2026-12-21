@@ -831,47 +831,30 @@ if {[info exists env(USER)] && $env(USER) eq "moumou"} {
 	
 	return
     }
-    
-    proc ::bgerror {msg} {
-	global errorInfo
-	
-	set old_errorInfo $errorInfo
-	if {[info exists ::env(USER)]} {
-	    set user $::env(USER)
-	} else {
-	    set user "unknown"
-	}
-	
-	if  {[TypeAli] eq "pasdali"} {
-	    set file ""
-	} else {
-	    set file $::Defauts(Fichier[TypeAli])
-	}
-	
-	if {$user eq "moumou"} {
-	    if {$::tcl_platform(platform) eq "windows"} {
-		console show
-	    }
+}
 
-	    puts "\n========================="
-	    puts "Msg:\n$msg\n"
-	    puts "\nEerrorInfo\n$::errorInfo"
-	    puts "=========================\n"
-	    bell
-	} else {
-	    set msg "[DonneDateEtHeure]
-File : $file		 
-       
-$::erro	rInfo
-"	
-	    catch {send_simple_message luc.moulinier@unistra.fr localhost "\[Bug-Ordalie\] $user: $err" $msg}
+
+# Defined for every user : BuildDistrib writes in the executable all the
+# procs loaded on the building machine, whatever the "if" around them.
+proc ::bgerror {msg} {
+    # Error in a binding, "after"... : the message goes to the terminal,
+    # with the call stack. This proc must never fail itself.
+    set info $::errorInfo
+
+    if {[info exists ::env(USER)] && $::env(USER) eq "moumou"} {
+	if {$::tcl_platform(platform) eq "windows"} {
+	    catch {console show}
 	}
-	
-	#set errorInfo $old_errorInfo
-	#Old_bgerror $err
-	
-	return
+	puts "\n========================="
+	puts "Msg:\n$msg\n"
+	puts "\nEerrorInfo\n$info"
+	puts "=========================\n"
+	bell
+    } else {
+	catch {puts stderr "\nOrdalie, internal error : $msg\n$info\n"}
     }
+
+    return
 }
 
 

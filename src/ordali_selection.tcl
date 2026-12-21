@@ -350,7 +350,7 @@ proc FeatureSousLePointeur {posi} {
     # item under the pointer is searched in TabSF.
     global NomTextSeq LNOrdali TabSF ListeTypesDeFeatures
 
-    if {! [info exists ListeTypesDeFeatures]} {
+    if {! [info exists ListeTypesDeFeatures] || [BiotextVide $NomTextSeq]} {
 	return ""
     }
     lassign [split [$NomTextSeq index $posi] .] y x
@@ -429,6 +429,9 @@ proc SelectLesColonnes {pos2} {
 
     lassign [split $PositionInitiale .] y1 x1
     if {[regexp {^@} $pos2] && [ModeI]} {
+	if {[BiotextVide $NomTextSeq]} {
+	    return
+	}
 	set pos2 [$NomTextSeq index $pos2]
     }
     lassign [split $pos2 .] y2 x2
@@ -503,7 +506,7 @@ proc DeselectToutesLesColonnes {} {
 proc DeselectLesColonnes {w pos} {
     global ZoneSelect LNOrdali
 
-    if {! [info exists ZoneSelect]} {return}
+    if {! [info exists ZoneSelect] || [BiotextVide $w]} {return}
 
     lassign [split [$w index $pos] .] y x
 
@@ -533,7 +536,7 @@ proc DeselectLesColonnes {w pos} {
 proc StockPosition {{w ""} {pos ""}} {
     global PositionInitiale
     
-    if {! [info exists PositionInitiale] || $pos eq ""} {
+    if {! [info exists PositionInitiale] || $pos eq "" || ($w ne "" && [BiotextVide $w])} {
 	set PositionInitiale "-1.-1"
     } else {
 	if {$w ne ""} {
@@ -724,6 +727,9 @@ proc LesNomsDesSeqsSel {} {
 proc SelectNomSeq {quoi posPixel} {
     global PosInitNom NomNomSeq NomSeqSel LNOrdali LNSeqlab
 
+    if {[BiotextVide $NomNomSeq]} {
+	return
+    }
     if {"InvNm" in [$NomNomSeq tag names]} {
 	$NomNomSeq tag raise InvNm
     }

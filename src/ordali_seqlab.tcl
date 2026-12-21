@@ -6,8 +6,26 @@
 
 
 
+proc NombreDeCaracteresOk {n} {
+    # number typed before a letter or a space in the editor : each character
+    # adds a column to the whole alignment, a very large number used
+    # up all the memory (crash)
+    if {$n <= 10000} {
+	return 1
+    }
+    FaireLire "Error !\nYou typed the number $n before this key.\nAt most 10000 characters can be inserted at once."
+
+    return 0
+}
+
+
 proc BindTextKey {w k} {
     set k [string toupper $k]
+    # Control or Alt + letter : no character, or a control one.
+    # At startup, the keys of the editor are active in the empty window
+    if {[BiotextVide $w] || ! [regexp {^[A-Z]$} $k]} {
+	return
+    }
     set idx [$w cursor]
     lassign [split $idx .] y x
     set y [expr {$y - 1}]
@@ -16,7 +34,11 @@ proc BindTextKey {w k} {
     }
     set old_length [LongueurAlignement seqlab]
 
-    $w chars $k $idx [tk::biotext::bufferNTimes empty]
+    set nf [tk::biotext::bufferNTimes empty]
+    if {! [NombreDeCaracteresOk $nf]} {
+	return
+    }
+    $w chars $k $idx $nf
     
     set Ns {}
     foreach s [$w output all] {
@@ -36,6 +58,9 @@ proc BindTextKey {w k} {
 
 
 proc BindTextSpace {w {NoGroup ""}} {
+    if {[BiotextVide $w]} {
+	return
+    }
     set idx [$w cursor]
     lassign [split $idx .] y x
     set y [expr {$y-1}]
@@ -47,6 +72,9 @@ proc BindTextSpace {w {NoGroup ""}} {
 
     set old_length [LongueurAlignement seqlab]
     set nf [tk::biotext::bufferNTimes empty]
+    if {! [NombreDeCaracteresOk $nf]} {
+	return
+    }
     if {$NoGroup eq ""} {
 	$w chars "." $idx $nf
     } else {
@@ -807,13 +835,16 @@ proc ActionSeqlab {w action} {
     # editions otherwise done by the biotext class bindings,
     # followed by the update of LSSeqlab and of the ruler
     focus $w
+    if {[BiotextVide $w]} {
+	return
+    }
     set old_length [LongueurAlignement seqlab]
     set n [::tk::biotext::bufferNTimes "empty"]
     switch $action {
 	"backspace"  {$w delchars [$w cursor] $n}
 	"sbackspace" {$w delchars -group [$w cursor] $n}
-	"left"       {$w push left}
-	"right"      {$w push right}
+	"left"       {::tk::biotext::push $w left}
+	"right"      {::tk::biotext::push $w right}
     }
     SyncSeqlab $w $old_length
 

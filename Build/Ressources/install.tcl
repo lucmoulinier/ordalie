@@ -245,7 +245,10 @@ while {! $ok} {
                     set ok2 1
                     set ok 1
                     set instDir $dir
-                    set BinLinkDir [file join $dir ordalie bin]
+                    # links in ~/bin, as for the home directory
+                    if {[info exists env(HOME)]} {
+                        set BinLinkDir [GetBinDir $env(HOME)]
+                    }
                 }
             }
         }
@@ -330,9 +333,10 @@ if {! $macos} {
     if {$BinLinkDir ne ""} {
         set linkOk [expr {[llength $Lspin] == [llength $Lprogs]}]
         # ~/bin or /usr/local/bin also get links, to have the programs in
-        # the PATH. When the 'bin' directory is the one of the installation
-        # (custom directory), everything is already in place.
-        if {[file normalize $BinLinkDir] ne [file normalize [file join $OrdalieDir bin]]} {
+        # the PATH. Nothing to do if this 'bin' directory leads to the one
+        # of the installation.
+        # ("x" : file normalize does not follow a link in the last element)
+        if {[file normalize [file join $BinLinkDir x]] ne [file normalize [file join $OrdalieDir bin x]]} {
             if {! [MakeLink [file join $BinLinkDir ordalie] $OrdalieExe]} {
                 set linkOk 0
                 puts "\nUnable to create a link to the executable !"

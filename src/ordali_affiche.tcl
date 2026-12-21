@@ -2969,6 +2969,9 @@ proc bufferNTimes {what {n ""}} {
 
 
 proc MoveToPos {w x y} {
+    if {[BiotextVide $w]} {
+	return
+    }
     # Arrow keys, possibly preceded by a number n (typed on the
     # keyboard or the keypad) :
     # - Editor : the cursor moves n residues / lines,
@@ -3671,11 +3674,22 @@ proc CoupleX {args} {
 }
 
 
+proc BiotextVide {w} {
+    # 1 if the biotext widget w shows no sequence (no file opened yet) :
+    # "index", "tag names"... are then errors. For the mouse bindings,
+    # which are also active on the empty window.
+    return [catch {$w index 1.0}]
+}
+
+
 proc ChangeFeatAffOrder {pos} {
     # Double-click where several feature colours lie on top of each
     # other : the lowest colour goes on top (each click shows the next
     # one), and the balloon, whose notes follow the order of the
     # colours (NotesDesFeaturesA), is shown again in the new order.
+    if {[BiotextVide $::NomTextSeq]} {
+	return
+    }
     set Lt [$::NomTextSeq tag names [$::NomTextSeq index $pos]]
 
     set LtF [lsearch -all -inline -regexp $Lt "^FX_"]
@@ -3755,7 +3769,7 @@ proc NotesDesFeaturesA {y x {ftSeul ""} {Ltg "-"}} {
 
 proc ShowFeatureDescription {pxy {show 1}} {
     set note ""
-    if {$show} {
+    if {$show && ! [BiotextVide $::NomTextSeq]} {
 	set Ltg [$::NomTextSeq tag names $pxy]
 	# notes of the feature items displayed there, read in TabSF
 	lassign [split [$::NomTextSeq index $pxy] .] y x
@@ -3807,6 +3821,8 @@ proc ShowLongInfoSeq {{pos ""}} {
     if {$pos eq "-1,-1"} {
 	set Idx "0.0"
 	set des ""
+    } elseif {[BiotextVide $NomNomSeq]} {
+	return
     } else {
 	set Idx [$NomNomSeq index @$pos]
 	lassign [split $Idx .] y x
@@ -3856,7 +3872,7 @@ proc ShowDescription {pxy} {
 
 proc AffichePosGenSeq {w {pos ""}} {
     # return conditions
-    if {[TypeAli] eq "pasdali" || $pos eq ""} {
+    if {[TypeAli] eq "pasdali" || $pos eq "" || [BiotextVide $w]} {
 	return
     }
     
