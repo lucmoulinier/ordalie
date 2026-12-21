@@ -111,7 +111,7 @@ proc BuildDistrib {{plat ""}} {
     # - linux-x86_64
     # - win32-x86_64
     # macosx-armaqua : Aqua based tcl/tk and packages. Compilations done on the mac
-    # -macosx-arm : X11 based tcl/tk and packages
+    # -macos-x86_64 : intel based , with Tk Aqua
 
     # Define platform
     if {$plat eq ""} {

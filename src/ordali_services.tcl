@@ -5138,6 +5138,12 @@ proc MafftLivre {} {
 	    set prog [file join bin mafft]
 	    lappend Lplat macosx-armaqua macosx-arm
 	}
+	"macos-x86_64" -
+	"macosx-x86_64" {
+	    # Intel Mac : shipped as mafft-macos-x86_64 (2026-12-18)
+	    set prog [file join bin mafft]
+	    lappend Lplat macos-x86_64
+	}
 	"win32-x86_64" {set prog mafft.bat}
 	default {return ""}
     }
